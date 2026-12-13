@@ -1,0 +1,56 @@
+<?php
+require_once __DIR__ . '/../lib.php';
+
+$pageTitle = 'Admin';
+$base = '../';
+$u = require_admin();
+
+$stats = [
+    'nutzer' => (int)db()->query('SELECT COUNT(*) AS c FROM users')->fetch()['c'],
+    'events' => (int)db()->query('SELECT COUNT(*) AS c FROM events')->fetch()['c'],
+    'angebote' => (int)db()->query('SELECT COUNT(*) AS c FROM ride_offers WHERE aktiv = 1')->fetch()['c'],
+    'gesuche' => (int)db()->query("SELECT COUNT(*) AS c FROM ride_requests WHERE status = 'offen'")->fetch()['c'],
+    'fahrten' => (int)db()->query("SELECT COUNT(*) AS c FROM rides WHERE status IN ('reserviert','unterwegs')")->fetch()['c'],
+    'guthaben' => (float)db()->query('SELECT COALESCE(SUM(guthaben), 0) AS c FROM users')->fetch()['c'],
+];
+
+include __DIR__ . '/../header.php';
+?>
+
+<h1>⚙️ Admin-Backend</h1>
+<p class="muted">Eingeloggt als <?= h($u['username']) ?></p>
+
+<div class="grid">
+    <?php foreach ([
+        ['👥', 'Gästekartei', 'Benutzerdatenbank: alle Angaben in einer Zeile', 'gaeste.php'],
+        ['📍', 'Event-Location', 'Club-Standort auf der Karte festlegen', 'location.php'],
+        ['🎉', 'Events verwalten', 'Nächste Events pflegen', 'events.php'],
+        ['📷', 'QR scannen (Theke)', 'Bezahlung per Besucher-QR', 'scan.php'],
+        ['📒', 'Transaktionen', 'Alle Kontobewegungen', 'transactions.php'],
+    ] as $item): ?>
+        <div class="card">
+            <h3><?= $item[0] ?> <?= $item[1] ?></h3>
+            <p class="muted"><?= $item[2] ?></p>
+            <a class="btn" href="<?= $item[3] ?>">Öffnen</a>
+        </div>
+    <?php endforeach; ?>
+</div>
+
+<div class="card">
+    <h2>Übersicht</h2>
+    <div class="table-wrap">
+        <table class="list">
+            <tr><th>Nutzer</th><th>Events</th><th>Aktive Angebote</th><th>Offene Gesuche</th><th>Laufende Fahrten</th><th>Guthaben gesamt</th></tr>
+            <tr>
+                <td><?= $stats['nutzer'] ?></td>
+                <td><?= $stats['events'] ?></td>
+                <td><?= $stats['angebote'] ?></td>
+                <td><?= $stats['gesuche'] ?></td>
+                <td><?= $stats['fahrten'] ?></td>
+                <td><strong><?= money($stats['guthaben']) ?></strong></td>
+            </tr>
+        </table>
+    </div>
+</div>
+
+<?php include __DIR__ . '/../footer.php'; ?>

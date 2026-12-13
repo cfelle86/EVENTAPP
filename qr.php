@@ -1,0 +1,53 @@
+<?php
+require_once __DIR__ . '/lib.php';
+
+$pageTitle = 'Bezahlen';
+$activePage = 'qr';
+$u = require_login();
+
+$st = db()->prepare('SELECT * FROM rides WHERE mitfahrer_id = ? AND status IN (?, ?) ORDER BY id DESC LIMIT 1');
+$st->execute([(int)$u['id'], 'reserviert', 'unterwegs']);
+$ride = $st->fetch();
+
+$payCode = 'MFR-PAY:' . $u['id'] . ':' . $u['qr_token'];
+$rideCode = $ride ? 'MFR-RIDE:' . $ride['id'] . ':' . $ride['qr_token'] : null;
+
+include __DIR__ . '/header.php';
+?>
+
+<div class="card center" style="max-width:520px;margin:0 auto">
+    <h2>💳 Bezahlen an der Theke</h2>
+    <p class="muted">Guthaben: <strong><?= money((float)$u['guthaben']) ?></strong></p>
+    <div class="qrbox">
+        <div class="qr-code" id="payqr"></div>
+        <div class="label">Vom Kassenpersonal scannen lassen</div>
+    </div>
+    <p class="muted" style="margin-top:12px;word-break:break-all"><?= h($payCode) ?></p>
+</div>
+
+<?php if ($rideCode): ?>
+    <div class="card center" style="max-width:520px;margin:18px auto 0">
+        <h2>🚗 Meine Mitfahrt</h2>
+        <p class="muted">Zeige diesen Code dem Fahrer beim Einstieg (Scan 1) und bei der Ankunft (Scan 2).</p>
+        <div class="qrbox">
+            <div class="qr-code" id="rideqr"></div>
+            <div class="label">Fahrten-QR</div>
+        </div>
+        <p class="muted" style="margin-top:12px;word-break:break-all"><?= h($rideCode) ?></p>
+    </div>
+<?php endif; ?>
+
+<div class="card" style="max-width:520px;margin:18px auto 0">
+    <h3>So funktioniert's</h3>
+    <p class="muted">1. Guthaben aufladen (Guthaben-Seite) → 2. QR an der Kasse scannen lassen → Betrag wird direkt vom Guthaben abgebucht. Das Guthaben ist nicht auszahlbar.</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs/qrcode.min.js"></script>
+<script>
+new QRCode(document.getElementById('payqr'), { text: <?= json_encode($payCode) ?>, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+<?php if ($rideCode): ?>
+new QRCode(document.getElementById('rideqr'), { text: <?= json_encode($rideCode) ?>, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+<?php endif; ?>
+</script>
+
+<?php include __DIR__ . '/footer.php'; ?>
