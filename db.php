@@ -45,6 +45,25 @@ function create_schema(PDO $pdo): void
     foreach ($tables as $sql) {
         $pdo->exec($sql);
     }
+    ensure_column($pdo, 'ride_requests', 'gruppen', 'TEXT');
+}
+
+function ensure_column(PDO $pdo, string $table, string $column, string $definition): void
+{
+    if (DB_DRIVER === 'mysql') {
+        try {
+            $pdo->exec("ALTER TABLE `$table` ADD COLUMN `$column` $definition");
+        } catch (PDOException $e) {
+        }
+    } else {
+        $cols = $pdo->query("PRAGMA table_info($table)")->fetchAll();
+        foreach ($cols as $c) {
+            if ($c['name'] === $column) {
+                return;
+            }
+        }
+        $pdo->exec("ALTER TABLE $table ADD COLUMN $column $definition");
+    }
 }
 
 function sqlite_schema(): array
@@ -105,6 +124,7 @@ function sqlite_schema(): array
             user_id INTEGER NOT NULL,
             personenzahl INTEGER NOT NULL DEFAULT 1,
             gebot REAL NOT NULL DEFAULT 0,
+            gruppen TEXT DEFAULT NULL,
             lat REAL NOT NULL,
             lng REAL NOT NULL,
             status TEXT NOT NULL DEFAULT 'offen',
@@ -214,6 +234,7 @@ function mysql_schema(): array
             user_id INT NOT NULL,
             personenzahl INT NOT NULL DEFAULT 1,
             gebot DECIMAL(10,2) NOT NULL DEFAULT 0,
+            gruppen TEXT DEFAULT NULL,
             lat DOUBLE NOT NULL,
             lng DOUBLE NOT NULL,
             status VARCHAR(16) NOT NULL DEFAULT 'offen',
@@ -265,21 +286,19 @@ function mysql_schema(): array
     ];
 }
 
-function seed_if_empty(PDO $pdo): void
-{
-    $count = (int)$pdo->query('SELECT COUNT(*) AS c FROM users')->fetch()['c'];
-    if ($count > 0) {
-        return;
-    }
+const EVENT_HOME = ['name' => 'Radar Club', 'lat' => 48.6266, 'lng' => 12.4838];
 
+function seed_users(PDO $pdo): void
+{
     $users = [
-        ['admin', 'Admin', 'Club', '1990-01-01', '44135', 'Dortmund', 'Musterstraße', '1', '01700000000', 'D', 'paypal', 0.0, 'Admin123!', 1, 0, 51.5136, 7.4653],
-        ['Lena021105', 'Lena', 'Musterfrau', '2005-02-11', '44227', 'Dortmund', 'Rosenweg', '12', '01711234567', 'W', 'paypal', 45.0, 'test123', 0, 1, 51.5100, 7.3300],
-        ['Mia150704', 'Mia', 'Beispiel', '2004-07-15', '58452', 'Witten', 'Amselgasse', '3', '01722345678', 'W', 'stripe', 30.0, 'test123', 0, 1, 51.4400, 7.5000],
-        ['Sophie300603', 'Sophie', 'Testfrau', '2003-06-30', '44575', 'Castrop-Rauxel', 'Lindenallee', '7', '01733456789', 'W', 'ueberweisung', 25.0, 'test123', 0, 1, 51.5600, 7.6200],
-        ['Max150307', 'Max', 'Mustermann', '2007-03-15', '58239', 'Schwerte', 'Eichenstraße', '21', '01744567890', 'M', 'paypal', 50.0, 'test123', 0, 1, 51.4700, 7.5800],
-        ['Jonas270602', 'Jonas', 'Testmann', '2002-06-27', '44357', 'Dortmund', 'Bachstraße', '5', '01755678901', 'M', 'stripe', 40.0, 'test123', 0, 1, 51.5900, 7.4400],
-        ['Tim090501', 'Tim', 'Beispielmann', '2001-05-09', '58455', 'Herdecke', 'Gartenweg', '9', '01766789012', 'M', 'paypal', 35.0, 'test123', 0, 1, 51.4900, 7.3500],
+        ['admin', 'Admin', 'Club', '1990-01-01', '84164', 'Moosthenning', 'Musterstraße', '1', '01700000000', 'D', 'paypal', 0.0, 'Admin123!', 1, 0, 48.6266, 12.4838],
+        ['Anna210603', 'Anna', 'Huber', '2003-06-21', '84164', 'Moosthenning', 'Kirchstraße', '4', '01711223344', 'W', 'paypal', 40.0, 'test123', 0, 1, 48.6520, 12.5320],
+        ['Lena270205', 'Lena', 'Baumann', '2005-02-27', '84130', 'Dingolfing', 'Bahnhofstraße', '12', '01722334455', 'W', 'stripe', 35.0, 'test123', 0, 1, 48.6820, 12.3700],
+        ['Mia011207', 'Mia', 'Leitner', '2007-12-01', '94405', 'Landau a. d. Isar', 'Am Sportplatz', '7', '01733445566', 'W', 'ueberweisung', 25.0, 'test123', 0, 1, 48.5310, 12.6700],
+        ['Sophie120401', 'Sophie', 'Weber', '2001-04-12', '94431', 'Pilsting', 'Wiesengasse', '3', '01744556677', 'W', 'paypal', 30.0, 'test123', 0, 1, 48.5050, 12.2900],
+        ['Jonas030902', 'Jonas', 'Schmid', '2002-09-03', '84164', 'Moosthenning', 'Lindenstraße', '9', '01755667788', 'M', 'stripe', 45.0, 'test123', 0, 1, 48.6900, 12.4700],
+        ['Max090806', 'Max', 'Wagner', '2006-08-09', '94437', 'Mamming', 'Bergweg', '15', '01766778899', 'M', 'paypal', 50.0, 'test123', 0, 1, 48.6080, 12.6500],
+        ['Tim151104', 'Tim', 'Fischer', '2004-11-15', '84130', 'Dingolfing', 'Rosenweg', '21', '01777889900', 'M', 'ueberweisung', 38.0, 'test123', 0, 1, 48.7100, 12.2800],
     ];
 
     $st = $pdo->prepare(
@@ -294,15 +313,25 @@ function seed_if_empty(PDO $pdo): void
             bin2hex(random_bytes(16)),
         ]);
     }
+}
 
-    $pdo->prepare('INSERT INTO settings (skey, svalue) VALUES (?, ?)')->execute(['event_name', 'Radar Club']);
-    $pdo->prepare('INSERT INTO settings (skey, svalue) VALUES (?, ?)')->execute(['event_lat', '51.5136']);
-    $pdo->prepare('INSERT INTO settings (skey, svalue) VALUES (?, ?)')->execute(['event_lng', '7.4653']);
+function seed_content(PDO $pdo): void
+{
+    $idByName = [];
+    foreach ($pdo->query('SELECT id, username FROM users')->fetchAll() as $r) {
+        $idByName[$r['username']] = (int)$r['id'];
+    }
+    $anna = $idByName['Anna210603'] ?? 0;
+    $jonas = $idByName['Jonas030902'] ?? 0;
+
+    upsert_setting($pdo, 'event_name', EVENT_HOME['name']);
+    upsert_setting($pdo, 'event_lat', (string)EVENT_HOME['lat']);
+    upsert_setting($pdo, 'event_lng', (string)EVENT_HOME['lng']);
 
     $events = [
-        ['Neon Party – Opening Night', '2026-03-14', 'Neon-Deko, Special-Drinks und DJ-Set ab 22 Uhr.'],
-        ['HipHop Open Air', '2026-04-11', 'Open-Air-Bühne, Foodtrucks und After-Show-Party.'],
-        ['90er vs. 2000er Party', '2026-05-02', 'Die größten Hits zweier Jahrzehnte auf zwei Floors.'],
+        ['Neon Party – Opening Night', '2026-12-27', 'Neon-Deko, Special-Drinks und DJ-Set ab 22 Uhr.'],
+        ['Silvester-Bash', '2026-12-31', 'Die größte Silvesterparty im Landkreis – zwei Floors, Feuerwerk.'],
+        ['HipHop Open Air', '2027-04-11', 'Open-Air-Bühne, Foodtrucks und After-Show-Party.'],
     ];
     $stE = $pdo->prepare('INSERT INTO events (titel, datum, beschreibung) VALUES (?, ?, ?)');
     foreach ($events as $e) {
@@ -312,13 +341,62 @@ function seed_if_empty(PDO $pdo): void
     $pdo->prepare(
         'INSERT INTO ride_offers (user_id, richtung, hin_flexibel, zurueck_flexibel, zurueck_von, zurueck_bis, breite_km, lat, lng)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    )->execute([2, 'hin_zurueck', 1, 0, '23:00', '03:00', 4.0, 51.5100, 7.3300]);
+    )->execute([$anna, 'hin_zurueck', 1, 0, '23:00', '03:00', 5.0, 48.6520, 12.5320]);
 
     $pdo->prepare(
-        'INSERT INTO ride_requests (user_id, personenzahl, gebot, lat, lng) VALUES (?, ?, ?, ?, ?)'
-    )->execute([5, 2, 8.0, 51.4700, 7.5800]);
+        'INSERT INTO ride_requests (user_id, personenzahl, gebot, gruppen, lat, lng) VALUES (?, ?, ?, ?, ?, ?)'
+    )->execute([$jonas, 2, 8.0, json_encode([['g' => 'M', 'alter' => 19]], JSON_UNESCAPED_UNICODE), 48.6900, 12.4700]);
 
-    $pdo->prepare(
-        'INSERT INTO notifications (user_id, typ, text, link) VALUES (?, ?, ?, ?)'
-    )->execute([5, 'match', 'Neues Fahrtangebot in deiner Nähe: W21 bietet Hin- und Rückfahrt an. Dein Gesuch könnte passen!', 'radar.php']);
+    if ($jonas) {
+        $pdo->prepare(
+            'INSERT INTO notifications (user_id, typ, text, link) VALUES (?, ?, ?, ?)'
+        )->execute([$jonas, 'match', 'Neues Fahrtangebot in deiner Nähe: W23 bietet Hin- und Rückfahrt an. Dein Gesuch könnte passen!', 'radar.php']);
+    }
+}
+
+function upsert_setting(PDO $pdo, string $key, string $value): void
+{
+    if (DB_DRIVER === 'mysql') {
+        $pdo->prepare('INSERT INTO settings (skey, svalue) VALUES (?, ?) ON DUPLICATE KEY UPDATE svalue = VALUES(svalue)')
+            ->execute([$key, $value]);
+    } else {
+        $pdo->prepare('INSERT INTO settings (skey, svalue) VALUES (?, ?) ON CONFLICT(skey) DO UPDATE SET svalue = excluded.svalue')
+            ->execute([$key, $value]);
+    }
+}
+
+function get_seed_version(PDO $pdo): int
+{
+    $st = $pdo->prepare('SELECT svalue FROM settings WHERE skey = ?');
+    $st->execute(['seed_version']);
+    $row = $st->fetch();
+    return $row ? (int)$row['svalue'] : 0;
+}
+
+function seed_if_empty(PDO $pdo): void
+{
+    $count = (int)$pdo->query('SELECT COUNT(*) AS c FROM users')->fetch()['c'];
+    if ($count === 0) {
+        seed_users($pdo);
+        seed_content($pdo);
+        upsert_setting($pdo, 'seed_version', '2');
+        return;
+    }
+    migrate_seed($pdo);
+}
+
+function migrate_seed(PDO $pdo): void
+{
+    if (get_seed_version($pdo) >= 2) {
+        return;
+    }
+    $pdo->prepare('DELETE FROM users WHERE is_test = 1 AND is_admin = 0')->execute();
+    foreach (['ride_offers', 'ride_requests', 'bids', 'rides', 'notifications'] as $table) {
+        $pdo->exec("DELETE FROM $table");
+    }
+    $pdo->exec('DELETE FROM transactions WHERE user_id NOT IN (SELECT id FROM users)');
+    seed_users($pdo);
+    $pdo->prepare('DELETE FROM events')->execute();
+    seed_content($pdo);
+    upsert_setting($pdo, 'seed_version', '2');
 }

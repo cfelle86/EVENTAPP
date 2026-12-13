@@ -88,13 +88,16 @@ include __DIR__ . '/header.php';
         <h2>🙋 Mitfahr-Gesuch</h2>
         <label class="fld">📍 Abholort: Marker verschieben oder in die Karte klicken</label>
         <div class="fldrow">
-            <div><label class="fld">Personen</label>
+            <div><label class="fld">Personen gesamt (du + Freunde)</label>
                 <select id="r-personen">
                     <?php for ($i = 1; $i <= 8; $i++): ?><option value="<?= $i ?>"><?= $i ?></option><?php endfor; ?>
                 </select>
             </div>
-            <div><label class="fld">Mein Trinkgeld-Gebot (€)</label><input type="number" id="r-gebot" min="0" max="100" step="1" value="5"></div>
+            <div><label class="fld">Gebot für die Fahrt (€)</label><input type="number" id="r-gebot" min="0" max="100" step="1" value="5"></div>
         </div>
+        <label class="fld">Deine Begleiter (Freunde) – erscheinen anonymisiert als Pin-Kette</label>
+        <div id="r-gruppen"></div>
+        <div style="height:8px"></div>
         <div style="height:8px"></div>
         <button class="btn" id="r-save" style="width:100%">Gesuch speichern</button>
     </div>
@@ -193,11 +196,8 @@ function render() {
     });
 
     (DATA.requests || []).forEach(r => {
-        const cls = r.genderAge[0] === 'W' ? 'pin-w' : (r.genderAge[0] === 'M' ? 'pin-m' : 'pin-d');
-        const m = L.marker([r.lat, r.lng], {
-            icon: L.divIcon({ className: '', html: '<div class="pin ' + cls + '">' + r.genderAge + ' · ' + euro(r.gebot) + (r.personenzahl > 1 ? ' · ' + r.personenzahl + '👤' : '') + '</div>', iconSize: [120, 26], iconAnchor: [60, 13] })
-        }).addTo(layers);
-        m.bindTooltip('Mitfahr-Gesuch' + (r.mine ? ' (deins)' : ''));
+        const m = L.marker([r.lat, r.lng], { icon: reqIcon(r) }).addTo(layers);
+        m.bindTooltip('Mitfahr-Gesuch: ' + gruppenText(r) + (r.mine ? ' (deins)' : ''));
         m.on('click', () => openRequest(r.id));
     });
 
@@ -259,8 +259,8 @@ function renderRequestsList() {
     reqs.forEach(r => {
         const d = document.createElement('div');
         d.className = 'notif';
-        d.innerHTML = '<div><strong>' + r.genderAge + '</strong> · ' + r.personenzahl + ' Pers. · bietet <strong>' + euro(r.gebot) + '</strong>'
-            + '<br><span class="muted">Abholort auf der Karte' + (r.mine ? ' (dein Gesuch)' : '') + '</span></div>';
+        d.innerHTML = '<div><strong>' + gruppenText(r) + '</strong> · 💶 <strong>' + euro(r.gebot) + '</strong>'
+            + '<br><span class="muted">Abholort als Pin-Kette auf der Karte' + (r.mine ? ' (dein Gesuch)' : '') + '</span></div>';
         const b = document.createElement('button');
         b.className = 'btn small';
         b.textContent = r.mine ? 'Stornieren' : 'Mitnehmen';
@@ -280,6 +280,69 @@ function renderRequestsList() {
         el.appendChild(d);
     });
 }
+
+function membersOf(r) {
+    const list = [{ g: r.genderAge[0], alter: r.genderAge.slice(1) }];
+    (r.gruppen || []).forEach(m => list.push(m));
+    return list;
+}
+function bodyIcon(g) { return g === 'W' ? '🚺' : (g === 'M' ? '🚹' : '🧍'); }
+function reqIcon(r) {
+    const members = membersOf(r);
+    const bodies = members.map(m => '<span class="body body-' + m.g.toLowerCase() + '">' + bodyIcon(m.g) + '</span>').join('');
+    const w = Math.max(members.length * 30, 90) + 14;
+    const html = '<div class="req-pin"><div class="money">💶 ' + euro(r.gebot) + '</div><div class="chain">' + bodies + '</div></div>';
+    return L.divIcon({ className: '', html: html, iconSize: [w, 54], iconAnchor: [w / 2, 48] });
+}
+function gruppenText(r) {
+    const members = membersOf(r);
+    return members.map(m => m.g + m.alter).join(' + ') + ' (' + members.length + ' Pers.)';
+}
+
+function openRequest(id) {
+    const r = (DATA.requests || []).find(x => x.id === id);
+    if (!r) return;
+    const c = document.getElementById('bid-modal-content');
+    let html = '<h2>🙋 Mitfahr-Gesuch</h2>'
+        + '<p><strong>' + gruppenText(r) + '</strong> · 💶 bietet <strong>' + euro(r.gebot) + '</strong></p>'
+        + '<p class="muted">Abholpunkt ist auf der Karte markiert. Angaben anonymisiert: nur Geschlecht + Alter.</p>';
+    if (r.mine) {
+        html += '<button class="btn danger" style="width:100%" onclick="deleteRequest(' + r.id + ')">Gesuch stornieren</button>';
+    } else {
+        html += '<button class="btn ok" style="width:100%" onclick="takeRequest(' + r.id + ')">Mitnehmen (' + euro(r.gebot) + ')</button>'
+            + '<p class="muted" style="margin-top:8px">Bei Annahme wird ' + euro(r.gebot) + ' vom Guthaben des Gesuchenden reserviert und dir nach Scan 2 gutgeschrieben.</p>';
+    }
+    c.innerHTML = html;
+    openModal('bid-modal');
+}
+
+async function deleteRequest(id) {
+    if (!confirm('Gesuch löschen?')) return;
+    const j = await api({ action: 'delete_request', request_id: id });
+    if (j.ok) { closeModals(); loadData(); } else toast(j.error, true);
+}
+
+async function takeRequest(id) {
+    if (!confirm('Gesuch annehmen? Der Betrag wird vom Guthaben des Gesuchenden reserviert.')) return;
+    const j = await api({ action: 'accept_request', request_id: id });
+    if (j.ok) { toast('Gesuch angenommen!'); closeModals(); loadData(); } else toast(j.error, true);
+}
+
+function renderGruppen() {
+    const n = parseInt(document.getElementById('r-personen').value, 10);
+    const box = document.getElementById('r-gruppen');
+    box.innerHTML = '';
+    for (let i = 2; i <= n; i++) {
+        const row = document.createElement('div');
+        row.className = 'fldrow';
+        row.style.marginBottom = '6px';
+        row.innerHTML = '<div><label class="fld">Person ' + i + ' · Geschlecht</label>'
+            + '<select class="rg-g" data-i="' + i + '"><option value="W">Weiblich</option><option value="M">Männlich</option><option value="D">Divers</option></select></div>'
+            + '<div><label class="fld">Alter</label><input type="number" class="rg-a" data-i="' + i + '" min="10" max="99" placeholder="z. B. 19"></div>';
+        box.appendChild(row);
+    }
+}
+document.getElementById('r-personen').addEventListener('change', renderGruppen);
 
 function openBidModal(offerId) {
     const o = (DATA.offers || []).find(x => x.id === offerId);
@@ -378,6 +441,7 @@ document.getElementById('btn-request').onclick = () => {
     const p = DATA.me.lat !== null ? [DATA.me.lat, DATA.me.lng] : [EV.lat, EV.lng];
     if (!pickupMarker) pickupMarker = L.marker(p, { draggable: true }).addTo(map);
     currentRequestId = null;
+    renderGruppen();
     openModal('request-modal');
     setTimeout(() => map.invalidateSize(), 100);
 };
@@ -425,11 +489,18 @@ document.getElementById('o-save').onclick = async () => {
 document.getElementById('r-save').onclick = async () => {
     const p = pickupMarker ? pickupMarker.getLatLng() : null;
     if (!p) return toast('Bitte Abholort setzen.', true);
+    const gruppen = [];
+    document.querySelectorAll('.rg-g').forEach(sel => {
+        const i = sel.dataset.i;
+        const a = document.querySelector('.rg-a[data-i="' + i + '"]');
+        if (a && a.value !== '') gruppen.push({ g: sel.value, alter: parseInt(a.value, 10) });
+    });
     const j = await api({
         action: 'create_request',
         lat: p.lat, lng: p.lng,
         personenzahl: document.getElementById('r-personen').value,
-        gebot: document.getElementById('r-gebot').value
+        gebot: document.getElementById('r-gebot').value,
+        gruppen: JSON.stringify(gruppen)
     });
     if (j.ok) {
         closeModals();

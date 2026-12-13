@@ -73,11 +73,23 @@ switch ($action) {
         $requestsOut = [];
         $st = $db->query("SELECT r.*, u.geschlecht, u.geburtsdatum FROM ride_requests r JOIN users u ON u.id = r.user_id WHERE r.status = 'offen' ORDER BY r.id DESC");
         foreach ($st->fetchAll() as $r) {
+            $gruppen = [];
+            if (!empty($r['gruppen'])) {
+                $decoded = json_decode((string)$r['gruppen'], true);
+                if (is_array($decoded)) {
+                    foreach ($decoded as $g) {
+                        if (isset($g['g'], $g['alter'])) {
+                            $gruppen[] = ['g' => $g['g'], 'alter' => (int)$g['alter']];
+                        }
+                    }
+                }
+            }
             $requestsOut[] = [
                 'id' => (int)$r['id'],
                 'mine' => (int)$r['user_id'] === $meId,
                 'genderAge' => $r['geschlecht'] . age($r['geburtsdatum']),
                 'personenzahl' => (int)$r['personenzahl'],
+                'gruppen' => $gruppen,
                 'gebot' => (float)$r['gebot'],
                 'lat' => (float)$r['lat'],
                 'lng' => (float)$r['lng'],
@@ -171,8 +183,31 @@ switch ($action) {
             json_out(['ok' => false, 'error' => 'Abholort auf der Karte setzen.']);
         }
         $db->prepare('UPDATE users SET lat = ?, lng = ? WHERE id = ?')->execute([$lat, $lng, $meId]);
-        $db->prepare('INSERT INTO ride_requests (user_id, personenzahl, gebot, lat, lng) VALUES (?, ?, ?, ?, ?)')
-            ->execute([$meId, $personen, $gebot, $lat, $lng]);
+
+        $gruppen = [];
+        $raw = trim($_POST['gruppen'] ?? '');
+        if ($raw !== '') {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $g) {
+                    $gg = strtoupper((string)($g['g'] ?? ''));
+                    if (!in_array($gg, ['M', 'W', 'D'], true)) {
+                        continue;
+                    }
+                    $alter = (int)($g['alter'] ?? 0);
+                    if ($alter < 10 || $alter > 99) {
+                        continue;
+                    }
+                    $gruppen[] = ['g' => $gg, 'alter' => $alter];
+                }
+            }
+        }
+        if (count($gruppen) > 7) {
+            $gruppen = array_slice($gruppen, 0, 7);
+        }
+
+        $db->prepare('INSERT INTO ride_requests (user_id, personenzahl, gebot, gruppen, lat, lng) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([$meId, $personen, $gebot, $gruppen ? json_encode($gruppen, JSON_UNESCAPED_UNICODE) : null, $lat, $lng]);
 
         $matched = 0;
         $st = $db->query('SELECT * FROM ride_offers WHERE aktiv = 1');
