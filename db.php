@@ -299,6 +299,14 @@ function seed_users(PDO $pdo): void
         ['Jonas030902', 'Jonas', 'Schmid', '2002-09-03', '84164', 'Moosthenning', 'Lindenstraße', '9', '01755667788', 'M', 'stripe', 45.0, 'test123', 0, 1, 48.6900, 12.4700],
         ['Max090806', 'Max', 'Wagner', '2006-08-09', '94437', 'Mamming', 'Bergweg', '15', '01766778899', 'M', 'paypal', 50.0, 'test123', 0, 1, 48.6080, 12.6500],
         ['Tim151104', 'Tim', 'Fischer', '2004-11-15', '84130', 'Dingolfing', 'Rosenweg', '21', '01777889900', 'M', 'ueberweisung', 38.0, 'test123', 0, 1, 48.7100, 12.2800],
+        ['Emma140306', 'Emma', 'Brandl', '2006-03-14', '84130', 'Dingolfing', 'Gartenstraße', '8', '01788990011', 'W', 'paypal', 28.0, 'test123', 0, 1, 48.6550, 12.4100],
+        ['Laura220708', 'Laura', 'Maier', '2008-07-22', '94405', 'Landau a. d. Isar', 'Amselweg', '5', '01789001122', 'W', 'stripe', 32.0, 'test123', 0, 1, 48.5520, 12.4700],
+        ['Hannah081005', 'Hannah', 'Koller', '2005-10-08', '84164', 'Moosthenning', 'Waldstraße', '17', '01790011223', 'W', 'paypal', 26.0, 'test123', 0, 1, 48.7100, 12.6200],
+        ['Lea190107', 'Lea', 'Hofmann', '2007-01-19', '84130', 'Dingolfing', 'Seeweg', '2', '01701122334', 'W', 'ueberweisung', 34.0, 'test123', 0, 1, 48.6100, 12.2700],
+        ['Felix110208', 'Felix', 'Ziegler', '2008-02-11', '84164', 'Moosthenning', 'Ahornweg', '6', '01712233445', 'M', 'paypal', 42.0, 'test123', 0, 1, 48.6300, 12.5400],
+        ['Lukas300505', 'Lukas', 'Reitmeier', '2005-05-30', '94405', 'Landau a. d. Isar', 'Hofwiesen', '11', '01723344556', 'M', 'stripe', 36.0, 'test123', 0, 1, 48.5700, 12.3400],
+        ['Ben271106', 'Ben', 'Schuster', '2006-11-27', '84172', 'Buch am Erlbach', 'Brunnenstraße', '14', '01734455667', 'M', 'paypal', 29.0, 'test123', 0, 1, 48.7620, 12.4900],
+        ['Noah050907', 'Noah', 'Bauer', '2007-09-05', '94405', 'Landau a. d. Isar', 'Feldstraße', '19', '01745566778', 'M', 'ueberweisung', 31.0, 'test123', 0, 1, 48.5200, 12.6700],
     ];
 
     $st = $pdo->prepare(
@@ -379,7 +387,7 @@ function seed_if_empty(PDO $pdo): void
     if ($count === 0) {
         seed_users($pdo);
         seed_content($pdo);
-        upsert_setting($pdo, 'seed_version', '2');
+        upsert_setting($pdo, 'seed_version', '3');
         return;
     }
     migrate_seed($pdo);
@@ -387,7 +395,7 @@ function seed_if_empty(PDO $pdo): void
 
 function migrate_seed(PDO $pdo): void
 {
-    if (get_seed_version($pdo) >= 2) {
+    if (get_seed_version($pdo) >= 3) {
         return;
     }
     $pdo->prepare('DELETE FROM users WHERE is_test = 1 AND is_admin = 0')->execute();
@@ -398,5 +406,5 @@ function migrate_seed(PDO $pdo): void
     seed_users($pdo);
     $pdo->prepare('DELETE FROM events')->execute();
     seed_content($pdo);
-    upsert_setting($pdo, 'seed_version', '2');
+    upsert_setting($pdo, 'seed_version', '3');
 }
