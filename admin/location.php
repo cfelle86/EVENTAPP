@@ -92,6 +92,10 @@ marker.on('dragend', () => sync(marker.getLatLng()));
 
 let testHandle = null;
 document.getElementById('radar-test').onclick = function () {
+    if (typeof startRadarIntro !== 'function') {
+        alert('radar-intro.js konnte nicht geladen werden. Bitte ALLE Dateien aus der aktuellen EVENTAPP.zip auf den Webspace kopieren und den Browser mit Strg+F5 neu laden.');
+        return;
+    }
     if (testHandle) { testHandle.end(); testHandle = null; this.textContent = '📡 Radar-Test starten'; return; }
     const num = (sel, dflt) => { const v = parseFloat(document.querySelector(sel).value); return isNaN(v) || v <= 0 ? dflt : v; };
     testHandle = startRadarIntro(map, {
