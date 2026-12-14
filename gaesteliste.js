@@ -64,6 +64,12 @@
         if (isNaN(s) || s < 0) s = 0;
         return Math.min(20, Math.max(0, s)) / 100;
     }
+    function innerKreis() {
+        var s = parseFloat(window.RAD_INNER);
+        if (window.RAD_TEST && window.RAD_INNER_LIVE) s = parseFloat(window.RAD_INNER_LIVE);
+        if (isNaN(s) || s <= 0) s = 40;
+        return Math.min(40, Math.max(10, s)) / 100;
+    }
     var BALL_SCALE = Math.min(2, Math.max(1, parseFloat(window.RAD_BALL || '1.8') || 1.8));
     var ballRadius = BALL_STANDARD * BALL_SCALE;
     var trackR = rPeg - ballRadius - pegRadius;
@@ -80,9 +86,8 @@
             radGebautSkal = null;
         }
         R = R0 * (1 + skal);
-        rInner = 0.40 * R;
-        rPeg = 0.93 * R;
         pegRadius = 0.018 * R;
+        rPeg = R - pegRadius;
         BOGEN_LAENGE = twoPi * 0.90 * R / SEG_COUNT;
         BALL_STANDARD = BOGEN_LAENGE / 2;
         var s = BALL_SCALE;
@@ -90,6 +95,7 @@
             s = Math.min(2, Math.max(1, parseFloat(window.RAD_BALL_LIVE) || BALL_SCALE));
         }
         ballRadius = BALL_STANDARD * s;
+        rInner = Math.max(0.05 * R, Math.min(innerKreis() * R, R - 2 * pegRadius - 2 * ballRadius - 0.02 * R));
         trackR = rPeg - ballRadius - pegRadius;
         mitteFont = '600 ' + Math.round(R * 0.07) + 'px sans-serif';
     }

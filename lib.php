@@ -2495,6 +2495,7 @@ function rad_settings(): array
         'grav' => max(1.0, min(10.0, (float)boerse_setting('rad_grav', 4.2))),
         'start_widerstand' => max(0.2, min(3.0, (float)boerse_setting('rad_start_widerstand', 1.0))),
         'radius' => max(0, min(20, (float)boerse_setting('rad_radius', 0))),
+        'inner_kreis' => max(10, min(40, (float)boerse_setting('rad_inner_kreis', 40))),
         'auslauf_widerstand' => max(0.05, min(3.0, (float)boerse_setting('rad_auslauf_widerstand', 0.05))),
         'elast' => max(0.2, min(2.0, (float)boerse_setting('rad_elast', 0.55))),
         'elast_fein' => max(-0.1, min(0.1, (float)boerse_setting('rad_elast_fein', 0.0))),
