@@ -29,7 +29,7 @@
     var cx = cw / 2, cy = chh / 2;
     var R = Math.min(cw, chh) * 0.45;
     var rInner = 0.40 * R;
-    var rPeg = 0.92 * R;
+    var rPeg = 0.93 * R;
     var pegRadius = 0.018 * R;
     var ballRadius = 0.03 * R;
 
@@ -96,7 +96,7 @@
     }
     function schlag(freq, staerke) {
         var now = performance.now();
-        if (now - letzterKlang < 30) return;
+        if (now - letzterKlang < 45) return;
         letzterKlang = now;
         klang(freq, 0.04 + Math.abs(staerke) * 0.0009);
     }
@@ -299,14 +299,14 @@
         if (!isSettled) {
             ballVel *= Math.exp(-(baseDecay * 1.15) * speedBoost * dt);
             ballAngle += ballVel * dt;
-            var centrifugal = (ballVel * ballVel) * ballR * 0.08;
+            var centrifugal = Math.min((ballVel * ballVel) * ballR * 0.08, 300);
             var inwardPull = 260;
             radialVel += (centrifugal - inwardPull) * dt;
             radialVel *= Math.exp(-1.2 * dt);
             ballR += radialVel * dt;
             if (ballR > R - ballRadius) {
                 ballR = R - ballRadius;
-                radialVel = -Math.abs(radialVel) * 0.45;
+                radialVel = -(Math.abs(radialVel) * 0.45 + 15);
                 schlag(600, radialVel * 0.7);
             }
             if (ballR < rInner + ballRadius) {
@@ -323,6 +323,10 @@
                 var dy = by - pegList[i].y;
                 var dist = Math.hypot(dx, dy);
                 if (dist < ballRadius + pegRadius && dist > 0.0001) {
+                    if (radialVel < -20) {
+                        schlag(600, 25);
+                        continue;
+                    }
                     var nx = dx / dist;
                     var ny = dy / dist;
                     var push = ballRadius + pegRadius;
@@ -331,12 +335,17 @@
                     ballR = Math.hypot(bx - cx, by - cy);
                     ballAngle = Math.atan2(by - cy, bx - cx);
                     radialVel = -radialVel * 0.65 - 30;
-                    ballVel += (Math.random() - 0.5) * 2.2;
+                    ballVel += (Math.random() - 0.5) * 0.6;
                     schlag(600, radialVel);
                     break;
                 }
             }
-            if (Math.abs(ballVel - wheelVel) < 1.1 && Math.abs(radialVel) < 35 && ballR >= 0.84 * R) {
+            if (Math.abs(ballVel) < 1.2 && Math.abs(radialVel) < 35 && ballR < 0.84 * R) {
+                radialVel = 0;
+                ballVel = wheelVel;
+                ballR = Math.min(0.90 * R, ballR + 0.55 * R * dt);
+            }
+            if (Math.abs(ballVel) < 1.2 && Math.abs(ballVel - wheelVel) < 1.1 && Math.abs(radialVel) < 35 && ballR >= 0.84 * R) {
                 if (preset !== null && preset !== undefined) {
                     var rel = (((ballAngle - wheelAngle) % twoPi) + twoPi) % twoPi;
                     var gelandet = Math.floor(rel / SECTOR) % SEG_COUNT;
@@ -439,7 +448,7 @@
         if (laeuft && dt > 0) {
             physique(dt);
             surrUpdate();
-            if (isSettled && Math.abs(wheelVel) < 0.015) {
+            if (isSettled && Math.abs(wheelVel) < 0.35) {
                 wheelVel = 0;
                 laeuft = false;
                 var seg = window._radSegment || 0;
