@@ -416,15 +416,10 @@
             var rel = (((aBall - wheelAngle) % twoPi) + twoPi) % twoPi;
             var gelandet = Math.floor(rel / SECTOR) % SEG_COUNT;
             if (preset !== null && preset !== undefined && gelandet !== preset) {
-                var aNeu = wheelAngle + (preset + Math.random()) * SECTOR;
-                bx = cx + Math.cos(aNeu) * trackR;
-                by = cy + Math.sin(aNeu) * trackR;
                 rel = preset * SECTOR;
             }
             var seg = Math.floor(rel / SECTOR) % SEG_COUNT;
             pocketOffset = (seg + 0.5) * SECTOR;
-            bx = cx + Math.cos(wheelAngle + pocketOffset) * trackR;
-            by = cy + Math.sin(wheelAngle + pocketOffset) * trackR;
             isSettled = true;
             window._radSegment = seg;
         }
@@ -441,6 +436,11 @@
         var intensityGrob = Math.min(1, Math.abs(wheelVel) / 18);
         var speedBoost = 1 / (1 + 0.35 * intensityGrob);
         wheelVel *= Math.exp(-baseDecay * speedBoost * dt);
+        if (Math.abs(wheelVel) < 1.2) {
+            var lin = 0.6 * dt;
+            if (Math.abs(wheelVel) <= lin) wheelVel = 0;
+            else wheelVel -= (wheelVel > 0 ? lin : -lin);
+        }
         wheelAngle = (wheelAngle + wheelVel * dt) % twoPi;
         if (!isSettled) {
             var pegList = pegs();
@@ -456,13 +456,14 @@
             if (Math.sin(aw) < -0.05) {
                 isSettled = false;
                 pocketOffset = null;
-                bx = cx + Math.cos(aw) * trackR;
-                by = cy + Math.sin(aw) * trackR;
                 vx = -Math.sin(aw) * wheelVel * trackR;
                 vy = Math.cos(aw) * wheelVel * trackR;
             } else {
-                bx = cx + Math.cos(aw) * trackR;
-                by = cy + Math.sin(aw) * trackR;
+                var tx = cx + Math.cos(aw) * trackR;
+                var ty = cy + Math.sin(aw) * trackR;
+                var k = Math.min(1, 9 * dt);
+                bx += (tx - bx) * k;
+                by += (ty - by) * k;
             }
         }
     }
@@ -559,10 +560,9 @@
         var dt = Math.min(0.05, (ts - letzteTs) / 1000);
         if (letzteTs === 0) dt = 0;
         letzteTs = ts;
-        if (laeuft && dt > 0) {
+        if ((laeuft || isSettled) && dt > 0) {
             physique(dt);
-            if (isSettled && Math.abs(wheelVel) < 0.35) {
-                wheelVel = 0;
+            if (laeuft && isSettled && wheelVel === 0) {
                 laeuft = false;
                 var seg = window._radSegment || 0;
                 if (window.RAD_TEST) {
