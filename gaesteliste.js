@@ -31,7 +31,13 @@
     var rInner = 0.40 * R;
     var rPeg = 0.93 * R;
     var pegRadius = 0.018 * R;
-    var ballRadius = 0.03 * R;
+    var BALL_FAKTOR = Math.min(0.08, Math.max(0.02, parseFloat(window.RAD_BALL || '0.04') || 0.04));
+    var ballRadius = BALL_FAKTOR * R;
+    function frischeBallGroesse() {
+        if (window.RAD_TEST && window.RAD_BALL_LIVE) {
+            ballRadius = Math.min(0.08, Math.max(0.02, parseFloat(window.RAD_BALL_LIVE) || BALL_FAKTOR)) * R;
+        }
+    }
 
     function segFarbe(i) {
         if (i === 9 || i === 19 || i === 29) return '#1976D2';
@@ -150,6 +156,7 @@
     }
 
     function zeichne() {
+        frischeBallGroesse();
         ctx.clearRect(0, 0, cw, chh);
         ctx.save();
         ctx.translate(cx, cy);
@@ -247,9 +254,13 @@
         peakPullSpeed = 0;
         totalPullDist = 0;
         canvas.setPointerCapture(e.pointerId);
-        api('start').then(function (r) {
-            if (r && r.ok) preset = (r.preset === null || r.preset === undefined) ? null : r.preset;
-        }).catch(function () { preset = null; });
+        if (window.RAD_TEST) {
+            preset = null;
+        } else {
+            api('start').then(function (r) {
+                if (r && r.ok) preset = (r.preset === null || r.preset === undefined) ? null : r.preset;
+            }).catch(function () { preset = null; });
+        }
         e.preventDefault();
     });
 
@@ -291,7 +302,12 @@
     });
 
     function physique(dt) {
-        var baseDecay = (0.42 * cfg.widerstand) / cfg.laufzeit;
+        frischeBallGroesse();
+        var wr = cfg.widerstand;
+        if (window.RAD_TEST && window.RAD_WIDERSTAND) {
+            wr = Math.min(3, Math.max(0.2, parseFloat(window.RAD_WIDERSTAND) || wr));
+        }
+        var baseDecay = (0.42 * wr) / cfg.laufzeit;
         var intensityGrob = Math.min(1, Math.abs(wheelVel) / 18);
         var speedBoost = 1 / (1 + 0.35 * intensityGrob);
         wheelVel *= Math.exp(-baseDecay * speedBoost * dt);
@@ -398,6 +414,22 @@
         if (hinweis) hinweis.hidden = true;
     }
 
+    function testErgebnis(seg) {
+        var box = $('rad-ergebnis');
+        if (!box) return;
+        box.hidden = false;
+        if (seg === 9 || seg === 19 || seg === 29) {
+            box.className = 'rad-ergebnis gewonnen';
+            box.textContent = 'TEST: Gewinn! (Feld ' + (seg + 1) + ' \u2013 im Test wird nichts gebucht)';
+        } else if (seg === 4 || seg === 14 || seg === 24 || seg === 34) {
+            box.className = 'rad-ergebnis joker';
+            box.textContent = 'TEST: Joker \u2013 nochmal drehen (Feld ' + (seg + 1) + ')';
+        } else {
+            box.className = 'rad-ergebnis gesperrt';
+            box.textContent = 'TEST: Niete (Feld ' + (seg + 1) + ')';
+        }
+    }
+
     function sperrCountdown(bis) {
         var box = $('rad-sperrbox');
         if (!box) return;
@@ -452,7 +484,9 @@
                 wheelVel = 0;
                 laeuft = false;
                 var seg = window._radSegment || 0;
-                api('drehen', { segment: seg }).then(function (r) {
+                if (window.RAD_TEST) {
+                    testErgebnis(seg);
+                } else api('drehen', { segment: seg }).then(function (r) {
                     if (r && r.ok) {
                         ergebnisAnzeigen(r);
                     } else {

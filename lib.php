@@ -2489,6 +2489,7 @@ function rad_settings(): array
     return [
         'aktiv' => boerse_setting('rad_aktiv', '1') === '1',
         'widerstand' => max(0.2, min(3.0, (float)boerse_setting('rad_widerstand', 1.0))),
+        'ball_groesse' => max(0.02, min(0.08, (float)boerse_setting('rad_ball_groesse', 0.04))),
         'laufzeit' => max(0.5, min(3.0, (float)boerse_setting('rad_laufzeit', 1.0))),
         'empfindlichkeit' => max(0.5, min(2.5, (float)boerse_setting('rad_empfindlichkeit', 1.0))),
         'modus' => boerse_setting('rad_modus', 'natuerlich') === 'automatik' ? 'automatik' : 'natuerlich',

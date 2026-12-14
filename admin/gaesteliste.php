@@ -103,6 +103,52 @@ include __DIR__ . '/header.php';
 </div>
 
 <div class="card">
+    <h3>🧪 Live-Test (keine Buchungen, keine Sperren)</h3>
+    <p class="muted">Zieh am Rad wie im Frontend. Widerstand und Ballgröße wirken sofort während des Drehens – Werte gefallen? Oben eintragen und speichern.</p>
+    <div class="rad-bereich">
+        <canvas id="rad-canvas" width="560" height="560"></canvas>
+        <div class="rad-spannung" id="rad-spannung" hidden>
+            <div class="rad-spannung-fuellung" id="rad-spannung-fuellung"></div>
+            <span class="rad-spannung-label">↘ Spannung</span>
+        </div>
+    </div>
+    <div class="rad-regler">
+        <button class="btn small ghost" id="rad-sound-btn" type="button">🔊 Sound an</button>
+        <label>Widerstand: <strong id="rad-widerstand-wert"><?= $S['widerstand'] ?></strong></label>
+        <input type="range" id="rad-test-widerstand" min="0.2" max="3" step="0.05" value="<?= $S['widerstand'] ?>">
+        <label>Ballgröße: <strong id="rad-ball-wert"><?= $S['ball_groesse'] ?></strong></label>
+        <input type="range" id="rad-test-ball" min="0.02" max="0.08" step="0.005" value="<?= $S['ball_groesse'] ?>">
+        <label>Laufzeit: <strong id="rad-laufzeit-wert"><?= $S['laufzeit'] ?></strong>×</label>
+        <input type="range" id="rad-laufzeit" min="0.5" max="3" step="0.1" value="<?= $S['laufzeit'] ?>">
+        <label>Zug-Intensität: <strong id="rad-sens-wert"><?= $S['empfindlichkeit'] ?></strong>×</label>
+        <input type="range" id="rad-sens" min="0.5" max="2.5" step="0.1" value="<?= $S['empfindlichkeit'] ?>">
+    </div>
+    <div class="rad-ergebnis" id="rad-ergebnis" hidden></div>
+</div>
+<script>
+window.RAD_TEST = true;
+window.RAD_DARF = true;
+window.RAD_WIDERSTAND = <?= (float)$S['widerstand'] ?>;
+window.RAD_BALL = <?= (float)$S['ball_groesse'] ?>;
+(function () {
+    var w = document.getElementById('rad-test-widerstand');
+    if (w) w.addEventListener('input', function () {
+        window.RAD_WIDERSTAND = parseFloat(w.value);
+        var x = document.getElementById('rad-widerstand-wert');
+        if (x) x.textContent = w.value;
+    });
+    var b = document.getElementById('rad-test-ball');
+    if (b) b.addEventListener('input', function () {
+        window.RAD_BALL_LIVE = b.value;
+        var x = document.getElementById('rad-ball-wert');
+        if (x) x.textContent = b.value;
+    });
+})();
+</script>
+<script src="../gaesteliste.js?v=<?= filemtime(__DIR__ . '/../gaesteliste.js') ?>"></script>
+
+<div class="card">
+    <h3>🕘 <div class="card">
     <h3>🕘 Letzte Drehungen</h3>
     <?php if (!$letzte): ?>
         <p class="muted">Noch keine Drehungen.</p>

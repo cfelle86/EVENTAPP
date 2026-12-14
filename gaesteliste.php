@@ -120,6 +120,7 @@ if ($u) {
 window.RAD_DARF = <?= $u && $darf ? 'true' : 'false' ?>;
 window.RAD_STREAK = <?= (int)$streak ?>;
 window.RAD_WIDERSTAND = <?= (float)$S['widerstand'] ?>;
+window.RAD_BALL = <?= (float)$S['ball_groesse'] ?>;
 window.RAD_SPERR_BIS = <?= $sperre ? "'" . h((string)$sperre) . "'" : 'null' ?>;
 window.addEventListener('error', function (e) {
     var h = document.getElementById('rad-ladehinweis');
