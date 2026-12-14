@@ -31,7 +31,18 @@
     var rInner = 0.40 * R;
     var rPeg = 0.93 * R;
     var pegRadius = 0.018 * R;
-    var GRAV = 4.2 * R;
+    function gravitation() {
+        var g = parseFloat(window.RAD_GRAV);
+        if (window.RAD_TEST && window.RAD_GRAV_LIVE) g = parseFloat(window.RAD_GRAV_LIVE);
+        if (isNaN(g) || g <= 0) g = 4.2;
+        return Math.min(10, Math.max(1, g)) * R;
+    }
+    function startWiderstand() {
+        var s = parseFloat(window.RAD_START_W);
+        if (window.RAD_TEST && window.RAD_START_W_LIVE) s = parseFloat(window.RAD_START_W_LIVE);
+        if (isNaN(s) || s <= 0) s = 1;
+        return Math.min(3, Math.max(0.2, s));
+    }
 
     function segFarbe(i) {
         if (i === 9 || i === 19 || i === 29) return '#1976D2';
@@ -44,13 +55,13 @@
         return '';
     }
 
-    var BALL_STANDARD = 0.04 * R;
-    var BALL_SCALE = Math.min(1.5, Math.max(0.7, parseFloat(window.RAD_BALL || '1') || 1));
+    var BALL_STANDARD = 0.022 * R;
+    var BALL_SCALE = Math.min(2.7, Math.max(0.7, parseFloat(window.RAD_BALL || '1.8') || 1.8));
     var ballRadius = BALL_STANDARD * BALL_SCALE;
     function frischeBallGroesse() {
         var s = BALL_SCALE;
         if (window.RAD_TEST && window.RAD_BALL_LIVE) {
-            s = Math.min(1.5, Math.max(0.7, parseFloat(window.RAD_BALL_LIVE) || BALL_SCALE));
+            s = Math.min(2.7, Math.max(0.7, parseFloat(window.RAD_BALL_LIVE) || BALL_SCALE));
         }
         ballRadius = BALL_STANDARD * s;
     }
@@ -295,17 +306,20 @@
         if (box) box.hidden = true;
         var now = performance.now();
         var holdDuration = Math.min(2000, now - startTime);
-        var distFactor = Math.min(1, totalPullDist / 300);
-        var jerkFactor = Math.min(1, peakPullSpeed / 2.5);
+        var distFactor = Math.min(1, Math.min(totalPullDist, 260) / 300);
+        var jerkFactor = Math.min(1, Math.min(peakPullSpeed, 2.0) / 2.5);
         var holdFactor = Math.min(1, holdDuration / 800);
         var rawIntensity = (0.45 * distFactor) + (0.40 * jerkFactor) + (0.15 * holdFactor);
         var intensity = Math.max(0.15, Math.min(1.0, rawIntensity * cfg.sens));
-        wheelVel = (4 + intensity * 14) * Math.sqrt(cfg.laufzeit);
+        var wr0 = parseFloat(window.RAD_WIDERSTAND);
+        if (isNaN(wr0) || wr0 <= 0) wr0 = 1;
+        var startFaktor = Math.sqrt(cfg.laufzeit) / ((0.7 + 0.3 * wr0) * (0.55 + 0.45 * startWiderstand()));
+        wheelVel = (4 + intensity * 14) * startFaktor;
         var a0 = Math.random() * twoPi;
         var r0 = 0.94 * R;
         bx = cx + Math.cos(a0) * r0;
         by = cy + Math.sin(a0) * r0;
-        var vt0 = -(7 + intensity * 18) * Math.sqrt(cfg.laufzeit) * r0;
+        var vt0 = -(7 + intensity * 18) * startFaktor * r0;
         vx = vt0 * (-Math.sin(a0));
         vy = vt0 * Math.cos(a0);
         isSettled = false;
@@ -322,15 +336,15 @@
         frischeBallGroesse();
         var wr = parseFloat(window.RAD_WIDERSTAND);
         if (isNaN(wr) || wr <= 0) wr = 1;
-        var baseDecay = (0.42 * wr) / cfg.laufzeit;
+        var baseDecay = (0.42 * wr * wr) / cfg.laufzeit;
         var intensityGrob = Math.min(1, Math.abs(wheelVel) / 18);
         var speedBoost = 1 / (1 + 0.35 * intensityGrob);
         wheelVel *= Math.exp(-baseDecay * speedBoost * dt);
         wheelAngle = (wheelAngle + wheelVel * dt) % twoPi;
         if (!isSettled) {
             var E = elastizitaet();
-            var ballDrag = 0.35 + 0.12 * wr;
-            vy += GRAV * dt;
+            var ballDrag = 0.30 + 0.55 * wr;
+            vy += gravitation() * dt;
             var dF = Math.exp(-ballDrag * dt);
             vx *= dF; vy *= dF;
             bx += vx * dt; by += vy * dt;
