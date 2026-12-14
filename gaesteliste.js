@@ -183,50 +183,61 @@
         return list;
     }
 
+    var radCanvas = document.createElement('canvas');
+    radCanvas.width = cw; radCanvas.height = chh;
+    var rctx = radCanvas.getContext('2d');
+    var labelFont = '700 ' + Math.max(10, Math.round(R * 0.055)) + 'px sans-serif';
+    var mitteFont = '600 ' + Math.round(R * 0.07) + 'px sans-serif';
+    function baueRad() {
+        rctx.clearRect(0, 0, cw, chh);
+        rctx.save();
+        rctx.translate(cx, cy);
+        for (var i = 0; i < SEG_COUNT; i++) {
+            var a0 = i * SECTOR, a1 = a0 + SECTOR;
+            rctx.beginPath();
+            rctx.moveTo(0, 0);
+            rctx.arc(0, 0, R, a0, a1);
+            rctx.closePath();
+            rctx.fillStyle = segFarbe(i);
+            rctx.fill();
+            rctx.strokeStyle = '#FFFFFF';
+            rctx.lineWidth = 2.5;
+            rctx.stroke();
+        }
+        rctx.font = labelFont;
+        rctx.textAlign = 'center';
+        rctx.textBaseline = 'middle';
+        rctx.fillStyle = '#FFFFFF';
+        for (var j = 0; j < SEG_COUNT; j++) {
+            var txt = segLabel(j);
+            if (!txt) continue;
+            rctx.save();
+            rctx.rotate(j * SECTOR + SECTOR / 2);
+            rctx.fillText(txt, 0.68 * R, 0);
+            rctx.restore();
+        }
+        rctx.fillStyle = '#22262f';
+        rctx.strokeStyle = '#ffffff';
+        rctx.lineWidth = 1;
+        for (var p = 0; p < SEG_COUNT; p++) {
+            var pa = p * SECTOR;
+            rctx.beginPath();
+            rctx.arc(rPeg * Math.cos(pa), rPeg * Math.sin(pa), pegRadius, 0, twoPi);
+            rctx.fill();
+            rctx.stroke();
+        }
+        rctx.restore();
+    }
+    baueRad();
+
     function zeichne() {
         frischeBallGroesse();
         ctx.clearRect(0, 0, cw, chh);
         ctx.save();
         ctx.translate(cx, cy);
-        for (var i = 0; i < SEG_COUNT; i++) {
-            var a0 = i * SECTOR + wheelAngle;
-            var a1 = a0 + SECTOR;
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.arc(0, 0, R, a0, a1);
-            ctx.closePath();
-            ctx.fillStyle = segFarbe(i);
-            ctx.fill();
-            ctx.strokeStyle = '#FFFFFF';
-            ctx.lineWidth = 2.5;
-            ctx.stroke();
-        }
-        var labelSchrift = Math.max(10, Math.round(R * 0.055));
-        ctx.font = '700 ' + labelSchrift + 'px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        for (var j = 0; j < SEG_COUNT; j++) {
-            var txt = segLabel(j);
-            if (!txt) continue;
-            var mid = j * SECTOR + SECTOR / 2 + wheelAngle;
-            ctx.save();
-            ctx.rotate(mid);
-            ctx.fillStyle = '#FFFFFF';
-            var lr = 0.68 * R;
-            ctx.fillText(txt, lr, 0);
-            ctx.restore();
-        }
+        ctx.rotate(wheelAngle);
+        ctx.drawImage(radCanvas, -cx, -cy);
         ctx.restore();
-        var pegList = pegs();
-        ctx.fillStyle = '#22262f';
-        pegList.forEach(function (p) {
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, pegRadius, 0, twoPi);
-            ctx.fill();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 1;
-            ctx.stroke();
-        });
         ctx.beginPath();
         ctx.arc(cx, cy, rInner, 0, twoPi);
         ctx.fillStyle = '#1b1f2a';
@@ -235,7 +246,7 @@
         ctx.lineWidth = 4;
         ctx.stroke();
         ctx.fillStyle = '#ffffff';
-        ctx.font = '600 ' + Math.round(R * 0.07) + 'px sans-serif';
+        ctx.font = mitteFont;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('🎡', cx, cy);
@@ -319,7 +330,7 @@
         var wr0 = parseFloat(window.RAD_WIDERSTAND);
         if (isNaN(wr0) || wr0 <= 0) wr0 = 1;
         var startFaktor = Math.sqrt(cfg.laufzeit) / ((0.7 + 0.3 * wr0) * (0.55 + 0.45 * startWiderstand()));
-        wheelVel = Math.min(11, (4 + intensity * 14) * startFaktor);
+        wheelVel = Math.min(7.5, (4 + intensity * 14) * startFaktor);
         var a0 = Math.random() * twoPi;
         var r0 = trackR;
         bx = cx + Math.cos(a0) * r0;
@@ -550,7 +561,6 @@
         letzteTs = ts;
         if (laeuft && dt > 0) {
             physique(dt);
-            surrUpdate();
             if (isSettled && Math.abs(wheelVel) < 0.35) {
                 wheelVel = 0;
                 laeuft = false;
@@ -580,6 +590,7 @@
                 });
             }
         }
+        surrUpdate();
         zeichne();
         requestAnimationFrame(loop);
     }
