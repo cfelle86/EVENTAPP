@@ -331,6 +331,23 @@ function sqlite_schema(): array
             qr_token TEXT NOT NULL UNIQUE,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         )",
+        "CREATE TABLE IF NOT EXISTS geburtstag_pakete (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            event_id INTEGER DEFAULT NULL,
+            status TEXT NOT NULL DEFAULT 'offen',
+            qr_token TEXT NOT NULL UNIQUE,
+            gueltig_bis TEXT DEFAULT NULL,
+            erstellt_am TEXT NOT NULL DEFAULT (datetime('now'))
+        )",
+        "CREATE TABLE IF NOT EXISTS geburtstag_gaeste (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            paket_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'eingeladen',
+            geantwortet_am TEXT DEFAULT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )",
     ];
 }
 
@@ -566,6 +583,23 @@ function mysql_schema(): array
             preis_bezahlt DECIMAL(10,2) NOT NULL DEFAULT 0,
             status VARCHAR(16) NOT NULL DEFAULT 'gueltig',
             qr_token VARCHAR(64) NOT NULL UNIQUE,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS geburtstag_pakete (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            event_id INT DEFAULT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'offen',
+            qr_token VARCHAR(64) NOT NULL UNIQUE,
+            gueltig_bis DATETIME DEFAULT NULL,
+            erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS geburtstag_gaeste (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            paket_id INT NOT NULL,
+            user_id INT NOT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'eingeladen',
+            geantwortet_am DATETIME DEFAULT NULL,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     ];

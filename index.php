@@ -27,6 +27,8 @@ include __DIR__ . '/header.php';
     $aktion = aktion_fuer_user($u);
     $chartRunde = charts_offene_runde();
     $boerseAktiv = (int)db()->query('SELECT COUNT(*) AS c FROM boerse_drinks WHERE aktiv = 1')->fetch()['c'];
+    $Sgeb = geburtstag_settings();
+    $bdayHeute = $Sgeb['aktiv'] && hat_geburtstag_heute($u) && !geburtstag_paket_offen((int)$u['id']) && empty($_COOKIE['bday_dismissed']);
 ?>
 <?php if ($aktion): ?>
     <div class="card aktion-tile center">
@@ -65,6 +67,30 @@ include __DIR__ . '/header.php';
         <a class="btn" href="tickets.php">Tickets ansehen & kaufen</a>
     </div>
 <?php endif; ?>
+<?php endif; ?>
+
+<?php if ($bdayHeute): ?>
+    <div class="bday-overlay" id="bday-overlay">
+        <div class="bday-karte center">
+            <div class="bday-emoji">🎂🎉</div>
+            <h2>Alles Gute zum Geburtstag, <?= h($u['vorname']) ?>!</h2>
+            <p>Du hast ein <strong>Gratis-Party-Paket für <?= (int)$Sgeb['personen'] ?> Freunde</strong> gewonnen!</p>
+            <p class="muted">Gültig bis <?= h(date('d.m.Y', strtotime(geburtstag_gueltig_bis($Sgeb)))) ?>.
+                Lade deine Freunde über die Suchfunktion (VORNAMETTMMJJJJ) hinzu und checkt zusammen ein.
+               <?= $Sgeb['geschenk_aktiv'] ? ' Bei genug Leuten gibt’s obendrauf: ' . h($Sgeb['geschenk']) . '.' : '' ?></p>
+            <a class="btn" href="geburtstag.php">🎟️ Jetzt Paket buchen</a>
+            <button class="btn ghost" id="bday-spater" type="button">Später</button>
+        </div>
+    </div>
+    <script>
+    (function () {
+        var x = document.getElementById('bday-spater');
+        if (x) x.onclick = function () {
+            document.getElementById('bday-overlay').remove();
+            document.cookie = 'bday_dismissed=1; path=/; max-age=86400';
+        };
+    })();
+    </script>
 <?php endif; ?>
 
 <?php if ($u && $notifs): ?>

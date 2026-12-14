@@ -706,3 +706,82 @@ label.fld { display: block; font-size: .8rem; color: var(--muted); margin-bottom
 }
 .sperre-grund { color: #ffb3c1; margin-bottom: 8px; }
 .sperre-box .muted { color: #888; font-size: .86rem; }
+
+/* ---- Geburtstags-Paket ---- */
+.bday-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .78);
+    z-index: 3000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.bday-karte {
+    background: var(--panel);
+    border: 2px solid var(--accent);
+    border-radius: var(--radius);
+    box-shadow: 0 0 60px rgba(255, 45, 120, .35);
+    padding: 28px 24px;
+    width: 100%;
+    max-width: 480px;
+    max-height: 90vh;
+    overflow-y: auto;
+}
+.bday-karte h2 { margin: 10px 0; }
+.bday-emoji { font-size: 3.2rem; line-height: 1; }
+
+.paket-btn {
+    position: fixed;
+    left: 16px;
+    bottom: 76px;
+    z-index: 1500;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    border: none;
+    border-radius: 999px;
+    padding: 12px 18px;
+    font-weight: 700;
+    font-size: .95rem;
+    cursor: pointer;
+    box-shadow: 0 4px 18px rgba(255, 45, 120, .45);
+}
+.paket-btn:active { transform: scale(.96); }
+
+.paket-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .7);
+    z-index: 2500;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.paket-overlay.sichtbar { display: flex; }
+.paket-karte {
+    position: relative;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    width: 100%;
+    max-width: 420px;
+    max-height: 90vh;
+    overflow-y: auto;
+    text-align: center;
+}
+.paket-x {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 1.2rem;
+    cursor: pointer;
+    padding: 4px 8px;
+}
+.paket-x:hover { color: var(--text); }
+.paket-karte #paket-qr { display: inline-block; background: #fff; padding: 10px; border-radius: 10px; margin: 10px 0; }

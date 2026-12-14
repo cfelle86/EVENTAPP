@@ -602,3 +602,113 @@ function tickets_meine(int $userId): array
     $st->execute([$userId]);
     return $st->fetchAll();
 }
+
+/* ================= Geburtstags-Paket ================= */
+
+function geburtstag_settings(): array
+{
+    $art = boerse_setting('geb_gueltigkeit', 'monatsende');
+    if (!in_array($art, ['monatsende', 'tage', 'events'], true)) $art = 'monatsende';
+    $modus = boerse_setting('geb_nicht_erfuellt', 'zahlen');
+    return [
+        'aktiv' => (int)boerse_setting('geb_aktiv', 1) === 1,
+        'personen' => max(1, (int)boerse_setting('geb_personen', 5)),
+        'gueltigkeit_art' => $art,
+        'gueltigkeit_wert' => max(1, (int)boerse_setting('geb_gueltigkeit_wert', 3)),
+        'einladen_min' => max(1, (int)boerse_setting('geb_einladen_min', 5)),
+        'annahme_tage' => max(1, (int)boerse_setting('geb_annahme_tage', 7)),
+        'checkin_min' => max(1, (int)boerse_setting('geb_checkin_min', 3)),
+        'nicht_erfuellt' => in_array($modus, ['zahlen', 'gueltig'], true) ? $modus : 'zahlen',
+        'geschenk_aktiv' => (int)boerse_setting('geb_geschenk_aktiv', 1) === 1,
+        'geschenk' => boerse_setting('geb_geschenk', "\U0001F37E 1 Flasche Sekt f\u00fcr die Gruppe"),
+    ];
+}
+
+function hat_geburtstag_heute(array $u): bool
+{
+    return date('m-d', strtotime((string)$u['geburtsdatum'])) === date('m-d');
+}
+
+function geburtstag_gueltig_bis(array $S): string
+{
+    if ($S['gueltigkeit_art'] === 'tage') {
+        return date('Y-m-d 23:59:59', time() + $S['gueltigkeit_wert'] * 86400);
+    }
+    if ($S['gueltigkeit_art'] === 'events') {
+        $events = db()->query('SELECT datum FROM events WHERE datum >= ' . (DB_DRIVER === 'mysql' ? 'CURDATE()' : "date('now','localtime')") . ' ORDER BY datum ASC LIMIT ' . (int)$S['gueltigkeit_wert'])->fetchAll();
+        if ($events) {
+            return date('Y-m-d 23:59:59', strtotime((string)$events[count($events) - 1]['datum']));
+        }
+    }
+    return date('Y-m-t 23:59:59');
+}
+
+function geburtstag_paket_offen(int $userId): ?array
+{
+    $st = db()->prepare("SELECT p.*, e.titel AS event_titel, e.datum AS event_datum
+        FROM geburtstag_pakete p LEFT JOIN events e ON e.id = p.event_id
+        WHERE p.user_id = ? AND p.status IN ('offen', 'bestaetigt') ORDER BY p.id DESC LIMIT 1");
+    $st->execute([$userId]);
+    $r = $st->fetch();
+    return $r ?: null;
+}
+
+function geburtstag_paket_fuer_user(int $userId): ?array
+{
+    $st = db()->prepare("SELECT p.*, g.status AS gast_status, g.id AS gast_id, e.titel AS event_titel, e.datum AS event_datum,
+        b.vorname AS kind_vorname, b.username AS kind_username
+        FROM geburtstag_pakete p
+        LEFT JOIN geburtstag_gaeste g ON g.paket_id = p.id AND g.user_id = ?
+        LEFT JOIN events e ON e.id = p.event_id
+        LEFT JOIN users b ON b.id = p.user_id
+        WHERE (p.user_id = ? OR g.user_id = ?) AND p.status IN ('offen', 'bestaetigt')
+        ORDER BY p.id DESC LIMIT 1");
+    $st->execute([$userId, $userId, $userId]);
+    $r = $st->fetch();
+    if (!$r) return null;
+    $r['rolle'] = (int)$r['user_id'] === $userId ? 'kind' : 'gast';
+    return $r;
+}
+
+function geburtstag_gaeste(int $paketId): array
+{
+    $st = db()->prepare("SELECT g.*, u.vorname, u.username, u.geschlecht, u.geburtsdatum
+        FROM geburtstag_gaeste g JOIN users u ON u.id = g.user_id
+        WHERE g.paket_id = ? ORDER BY g.id ASC");
+    $st->execute([$paketId]);
+    return $st->fetchAll();
+}
+
+function geburtstag_paket_buchen(array $u, int $eventId): array
+{
+    $S = geburtstag_settings();
+    if (!$S['aktiv']) return ['ok' => false, 'error' => 'Das Geburtstags-Paket ist gerade deaktiviert.'];
+    if (geburtstag_paket_offen((int)$u['id'])) return ['ok' => false, 'error' => 'Du hast bereits ein aktives Geburtstags-Paket.'];
+    $st = db()->prepare('SELECT * FROM events WHERE id = ?');
+    $st->execute([$eventId]);
+    if (!$st->fetch()) return ['ok' => false, 'error' => 'Bitte ein Event auswählen.'];
+    $token = new_qr_token();
+    db()->prepare('INSERT INTO geburtstag_pakete (user_id, event_id, status, qr_token, gueltig_bis, erstellt_am) VALUES (?, ?, ?, ?, ?, ?)')
+        ->execute([(int)$u['id'], $eventId, 'offen', $token, geburtstag_gueltig_bis($S), date('Y-m-d H:i:s')]);
+    notify((int)$u['id'], 'geburtstag', "🎂 Dein Geburtstags-Paket ist gebucht! Lade jetzt Freunde hinzu und checkt zusammen ein.");
+    return ['ok' => true];
+}
+
+function geburtstag_suche(string $begriff): ?array
+{
+    $begriff = trim($begriff);
+    if ($begriff === '') return null;
+    $st = db()->prepare('SELECT id, username, vorname, nachname, geschlecht, geburtsdatum FROM users WHERE username = ? LIMIT 1');
+    $st->execute([$begriff]);
+    $r = $st->fetch();
+    if ($r) return $r;
+    $st = db()->prepare('SELECT id, username, vorname, nachname, geschlecht, geburtsdatum FROM users WHERE username LIKE ? AND is_admin = 0 ORDER BY username LIMIT 5');
+    $st->execute([$begriff . '%']);
+    return $st->fetchAll() ?: null;
+}
+
+function geburtstag_annahme_rest(array $gast, array $S): int
+{
+    $ende = strtotime((string)$gast['created_at']) + $S['annahme_tage'] * 86400;
+    return (int)floor(max(0, $ende - time()) / 86400);
+}

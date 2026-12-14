@@ -32,6 +32,7 @@ include __DIR__ . '/../header.php';
         ['📈', 'Börsencrash', 'Getränke-Kurse, Mechanik & Marktereignisse', 'boerse.php'],
         ['📊', 'Statistiken', 'Teilnahmen, Auszahlungsquote, Geschlecht & Alter', 'statistik.php'],
         ['🎟️', 'Tickets & Preise', 'Ticket-Typen, Bedingungen & Zielgruppen', 'tickets.php'],
+        ['🎂', 'Geburtstags-Paket', 'Popup, Freunde einladen & Gruppen-Check-in', 'geburtstag.php'],
         ['🚫', 'Sperren', 'Störenfriede identifizieren & sperren', 'sperren.php'],
         ['📒', 'Transaktionen', 'Alle Kontobewegungen', 'transactions.php'],
     ] as $item): ?>

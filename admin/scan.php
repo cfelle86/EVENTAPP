@@ -94,6 +94,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             set_flash('Unbekannter oder bereits eingelöster Freikarten-QR-Code.', 'error');
         }
+    } elseif ($action === 'lookup' && count($parts) === 3 && $parts[0] === 'MFR-BDAY') {
+        $st = db()->prepare("SELECT p.*, u.vorname AS kind_vorname, u.username AS kind_username, e.titel AS event_titel
+            FROM geburtstag_pakete p JOIN users u ON u.id = p.user_id LEFT JOIN events e ON e.id = p.event_id
+            WHERE p.id = ? AND p.qr_token = ?");
+        $st->execute([(int)$parts[1], $code]);
+        $pk = $st->fetch();
+        if ($pk && in_array($pk['status'], ['offen', 'bestaetigt'], true)) {
+            if ($pk['gueltig_bis'] && $pk['gueltig_bis'] < date('Y-m-d H:i:s')) {
+                set_flash('Dieses Geburtstags-Paket ist abgelaufen.', 'error');
+            } else {
+                $lookup = ['type' => 'bday', 'paket' => $pk];
+                $lookupType = 'bday';
+            }
+        } else {
+            set_flash('Geburtstags-Paket nicht gefunden oder bereits abgewickelt.', 'error');
+        }
+    } elseif ($action === 'bday_checkin') {
+        $pid = (int)$_POST['paket_id'];
+        $anwesend = max(0, (int)($_POST['anwesend'] ?? 0));
+        $st = db()->prepare("SELECT p.*, u.vorname AS kind_vorname FROM geburtstag_pakete p JOIN users u ON u.id = p.user_id WHERE p.id = ? AND p.status IN ('offen','bestaetigt')");
+        $st->execute([$pid]);
+        $pk = $st->fetch();
+        if (!$pk) {
+            set_flash('Paket nicht (mehr) aktiv.', 'error');
+        } else {
+            $S = geburtstag_settings();
+            $gaeste = geburtstag_gaeste($pid);
+            $zusagen = count(array_filter($gaeste, fn($g) => $g['status'] === 'angenommen'));
+            db()->prepare("UPDATE geburtstag_pakete SET status = 'eingeloest' WHERE id = ?")->execute([$pid]);
+            db()->prepare("UPDATE geburtstag_gaeste SET status = 'eingeloest' WHERE paket_id = ? AND status = 'angenommen'")->execute([$pid]);
+            if ($anwesend >= $S['checkin_min']) {
+                $geschenkTxt = $S['geschenk_aktiv'] ? ' Geschenk aushändigen: ' . $S['geschenk'] : '';
+                set_flash('✅ Paket von ' . $pk['kind_vorname'] . ' eingecheckt: ' . $anwesend . ' Freunde anwesend (Mindestzahl ' . $S['checkin_min'] . ') – Gruppe ist KOSTENLOS drin.' . $geschenkTxt);
+                notify((int)$pk['user_id'], 'geburtstag', '🎉 Eingecheckt! Ihr seid komplett kostenlos drin.' . ($S['geschenk_aktiv'] ? ' Geschenk: ' . $S['geschenk'] : ''));
+            } elseif ($S['nicht_erfuellt'] === 'gueltig') {
+                set_flash('⚠️ Nur ' . $anwesend . ' von mind. ' . $S['checkin_min'] . ' Freunden anwesend. Modus "gueltig": Tickets bleiben gültig, aber KEIN Geschenk.');
+                notify((int)$pk['user_id'], 'geburtstag', '⚠️ Mindestzahl nicht erreicht – eure Tickets gelten, aber ohne Geschenk.');
+            } else {
+                set_flash('⚠️ Nur ' . $anwesend . ' von mind. ' . $S['checkin_min'] . ' Freunden anwesend. Modus "zahlen": Nur ' . $pk['kind_vorname'] . ' ist frei – alle anderen bitte normal an der Kasse kassieren.');
+                notify((int)$pk['user_id'], 'geburtstag', '⚠️ Mindestzahl nicht erreicht – nur du bist frei, deine Freunde zahlen normal.');
+            }
+        }
+        header('Location: scan.php');
+        exit;
     } elseif ($action === 'lookup' && count($parts) === 3 && $parts[0] === 'MFR-TICKET') {
         $st = db()->prepare("SELECT t.*, tt.name AS typ_name, tt.einlass_bis, tt.event_id AS typ_event_id, e.titel AS event_titel
             FROM tickets t LEFT JOIN ticket_typen tt ON tt.id = t.typ_id LEFT JOIN events e ON e.id = t.event_id
@@ -179,6 +223,34 @@ include __DIR__ . '/../header.php';
             <input type="hidden" name="action" value="einloesen">
             <input type="hidden" name="gewinn_id" value="<?= (int)$lookup['gewinn']['id'] ?>">
             <button class="btn ok" type="submit">✅ Freikarte bestätigen (Eintritt gewähren)</button>
+        </form>
+    </div>
+<?php elseif ($lookupType === 'bday' && $lookup): ?>
+    <div class="card" style="max-width:640px">
+        <h2>🎂 Geburtstags-Paket: <?= h($lookup['paket']['kind_vorname']) ?> (<?= h($lookup['paket']['kind_username']) ?>)</h2>
+        <p class="muted">Event: <?= h((string)$lookup['paket']['event_titel']) ?: '–' ?> · gültig bis <?= h(date('d.m.Y', strtotime((string)$lookup['paket']['gueltig_bis']))) ?></p>
+        <?php $bdayGaeste = geburtstag_gaeste((int)$lookup['paket']['id']); $bdayZusagen = array_filter($bdayGaeste, fn($g) => $g['status'] === 'angenommen'); ?>
+        <div class="table-wrap">
+            <table class="list">
+                <tr><th>Freund</th><th>App-Name</th><th>Status</th></tr>
+                <?php foreach ($bdayGaeste as $bg): ?>
+                    <tr>
+                        <td><?= h($bg['vorname']) ?> (<?= h(gender_age($bg)) ?>)</td>
+                        <td class="muted"><?= h($bg['username']) ?></td>
+                        <td><?= $bg['status'] === 'angenommen' ? '✅ Zusage' : ($bg['status'] === 'abgelehnt' ? '❌ Abgesagt' : '⏳ offen') ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                <?php if (!$bdayGaeste): ?><tr><td colspan="3" class="muted">Noch keine Einladungen.</td></tr><?php endif; ?>
+            </table>
+        </div>
+        <p class="muted">Zusagen: <strong><?= count($bdayZusagen) ?></strong> · Mindestzahl zum Gratis-Paket: <strong><?= (int)geburtstag_settings()['checkin_min'] ?></strong> (Modus sonst: <?= geburtstag_settings()['nicht_erfuellt'] === 'zahlen' ? 'alle zahlen, nur Geburtstagskind frei' : 'Tickets gültig, kein Geschenk' ?><?= geburtstag_settings()['geschenk_aktiv'] ? ' · Geschenk: ' . h(geburtstag_settings()['geschenk']) : '' ?>)</p>
+        <form method="post" action="scan.php">
+            <input type="hidden" name="action" value="bday_checkin">
+            <input type="hidden" name="paket_id" value="<?= (int)$lookup['paket']['id'] ?>">
+            <label class="fld">Wie viele Freunde sind JETZT tatsächlich zusammen mit dem Geburtstagskind anwesend?</label>
+            <input type="number" name="anwesend" min="0" max="50" value="<?= count($bdayZusagen) ?>" required>
+            <div style="height:10px"></div>
+            <button class="btn ok" type="submit">✅ Gruppe zusammen einchecken</button>
         </form>
     </div>
 <?php elseif ($lookupType === 'ticket' && $lookup): ?>
