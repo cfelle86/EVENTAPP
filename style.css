@@ -1624,3 +1624,5 @@ textarea[name="bot_saetze"], textarea[name="startfragen"], textarea[name="nachfr
 .rad-qr-karte { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; max-width: 340px; width: 100%; text-align: center; position: relative; }
 .rad-qr-karte #rad-qr-x { position: absolute; right: 8px; top: 8px; }
 .rad-qr-karte .qrbox { margin: 12px auto; background: #fff; padding: 10px; border-radius: 10px; display: inline-block; }
+.rad-ladehinweis { position: absolute; text-align: center; font-size: 15px; padding: 20px; line-height: 1.6; }
+.rad-bereich { position: relative; }

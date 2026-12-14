@@ -43,6 +43,7 @@ if ($u) {
         <div class="rad-hinweis" id="rad-hinweis" hidden></div>
     <?php endif; ?>
     <div class="rad-bereich">
+        <div class="rad-ladehinweis" id="rad-ladehinweis">🎡 Das Glücksrad wird geladen …<br><span class="muted">Bleibt dieser Text stehen, ist gaesteliste.js nicht auf dem Server oder der Browser-Cache ist alt (Hard-Refresh: Strg+F5).</span></div>
         <canvas id="rad-canvas" width="560" height="560"></canvas>
         <div class="rad-spannung" id="rad-spannung" hidden>
             <div class="rad-spannung-fuellung" id="rad-spannung-fuellung"></div>
@@ -95,6 +96,12 @@ window.RAD_DARF = <?= $u && $darf ? 'true' : 'false' ?>;
 window.RAD_STREAK = <?= (int)$streak ?>;
 window.RAD_WIDERSTAND = <?= (float)$S['widerstand'] ?>;
 window.RAD_SPERR_BIS = <?= $sperre ? "'" . h((string)$sperre) . "'" : 'null' ?>;
+window.addEventListener('error', function (e) {
+    var h = document.getElementById('rad-ladehinweis');
+    if (h && !h.hidden) {
+        h.innerHTML = '⚠️ Fehler im Rad-Skript: ' + (e.message || 'unbekannt') + '<br><span class="muted">Bitte neue gaesteliste.js hochladen und Cache leeren (Strg+F5).</span>';
+    }
+});
 </script>
 <script src="gaesteliste.js?v=<?= filemtime(__DIR__ . '/gaesteliste.js') ?>"></script>
 <?php include __DIR__ . '/footer.php'; ?>

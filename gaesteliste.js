@@ -2,9 +2,18 @@
 (function () {
     'use strict';
     var canvas = document.getElementById('rad-canvas');
+    var $ = function (id) { return document.getElementById(id); };
+    var ladeHinweis = $('rad-ladehinweis');
+    if (ladeHinweis) ladeHinweis.hidden = true;
     if (!canvas) return;
     var ctx = canvas.getContext('2d');
-    var $ = function (id) { return document.getElementById(id); };
+    if (!ctx) {
+        if (ladeHinweis) {
+            ladeHinweis.hidden = false;
+            ladeHinweis.innerHTML = '⚠️ Canvas wird vom Browser nicht unterstützt.';
+        }
+        return;
+    }
 
     var SEG_COUNT = 35;
     var SECTOR = (2 * Math.PI) / SEG_COUNT;
