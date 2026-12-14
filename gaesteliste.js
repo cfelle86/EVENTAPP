@@ -308,9 +308,8 @@
         for (var i = 0; i < SEG_COUNT; i++) {
             var a0 = i * SECTOR, a1 = a0 + SECTOR;
             rctx.beginPath();
-            rctx.moveTo(rInner * Math.cos(a0), rInner * Math.sin(a0));
             rctx.arc(0, 0, bandEnd, a0, a1);
-            rctx.lineTo(rInner * Math.cos(a0), rInner * Math.sin(a0));
+            rctx.arc(0, 0, rInner, a1, a0, true);
             rctx.closePath();
             rctx.fillStyle = SEG_FARBE[SEG_DATEN[i][1]].bg;
             rctx.fill();
@@ -416,7 +415,7 @@
         }
         ctx.beginPath();
         ctx.arc(cx, cy, rInner, 0, twoPi);
-        ctx.fillStyle = '#1b1f2a';
+        ctx.fillStyle = '#FFD60A';
         ctx.fill();
         ctx.strokeStyle = '#FFD60A';
         ctx.lineWidth = 4;
