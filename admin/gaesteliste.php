@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         set_setting('rad_widerstand', (string)max(0.2, min(3.0, (float)($_POST['widerstand'] ?? 1))));
         set_setting('rad_laufzeit', (string)max(0.5, min(3.0, (float)($_POST['laufzeit'] ?? 1))));
         set_setting('rad_empfindlichkeit', (string)max(0.5, min(2.5, (float)($_POST['empfindlichkeit'] ?? 1))));
-        set_setting('rad_ball_groesse', (string)max(0.7, min(2.7, (float)($_POST['ball_groesse'] ?? 1.8))));
+        set_setting('rad_ball_groesse', (string)max(1, min(2, (float)($_POST['ball_groesse'] ?? 1.8))));
         set_setting('rad_grav', (string)max(1, min(10, (float)($_POST['grav'] ?? 4.2))));
         set_setting('rad_start_widerstand', (string)max(0.2, min(3, (float)($_POST['start_widerstand'] ?? 1))));
         set_setting('rad_elast', (string)max(0.05, min(0.95, (float)($_POST['elast'] ?? 0.55))));
@@ -74,7 +74,7 @@ include __DIR__ . '/header.php';
         <label>Kugellager-Widerstand (0,2–3,0 – höher = Rad steht schneller still): <input name="widerstand" type="number" step="0.05" min="0.2" max="3" value="<?= $S['widerstand'] ?>"></label>
         <label>Standard Laufzeit-Faktor (0,5–3,0): <input name="laufzeit" type="number" step="0.1" min="0.5" max="3" value="<?= $S['laufzeit'] ?>"></label>
         <label>Standard Zug-Intensität (0,5–2,5): <input name="empfindlichkeit" type="number" step="0.1" min="0.5" max="2.5" value="<?= $S['empfindlichkeit'] ?>"></label>
-        <label>Ballgröße (0,7–2,7-fach, 1,8 = Standard): <input name="ball_groesse" type="number" step="0.1" min="0.7" max="2.7" value="<?= $S['ball_groesse'] ?>"></label>
+        <label>Ballgröße (1–2 Bogenlängen, 1,8 = Standard): <input name="ball_groesse" type="number" step="0.1" min="1" max="2" value="<?= $S['ball_groesse'] ?>"></label>
         <label>Schwerkraft (1,0 = leicht … 4,2 = normal … 10,0 = sehr stark): <input name="grav" type="number" step="0.1" min="1" max="10" value="<?= $S['grav'] ?>"></label>
         <label>Anfangs-Widerstand (0,2 = explosiv … 3,0 = zahm): <input name="start_widerstand" type="number" step="0.05" min="0.2" max="3" value="<?= $S['start_widerstand'] ?>"></label>
         <label>Elastizität grob (0,05 = hart … 0,95 = Gummiball): <input name="elast" type="number" step="0.05" min="0.05" max="0.95" value="<?= $S['elast'] ?>"></label>
@@ -137,7 +137,7 @@ include __DIR__ . '/header.php';
         <div class="regler"><label>Schwerkraft: <strong id="rad-grav-wert"><?= $S['grav'] ?></strong></label>
         <input type="range" id="rad-grav" min="1" max="10" step="0.1" value="<?= $S['grav'] ?>"></div>
         <div class="regler"><label>Ballgröße: <strong id="rad-ball-wert"><?= $S['ball_groesse'] ?></strong></label>
-        <input type="range" id="rad-ball" min="0.7" max="2.7" step="0.1" value="<?= $S['ball_groesse'] ?>"></div>
+        <input type="range" id="rad-ball" min="1" max="2" step="0.1" value="<?= $S['ball_groesse'] ?>"></div>
         <div class="regler"><label>Elastizität grob: <strong id="rad-elast-wert"><?= $S['elast'] ?></strong></label>
         <input type="range" id="rad-elast" min="0.05" max="0.95" step="0.05" value="<?= $S['elast'] ?>"></div>
         <div class="regler"><label>Elastizität fein: <strong id="rad-elastfein-wert"><?= $S['elast_fein'] ?></strong></label>

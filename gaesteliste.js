@@ -29,8 +29,9 @@
     var cx = cw / 2, cy = chh / 2;
     var R = Math.min(cw, chh) * 0.45;
     var rInner = 0.40 * R;
-    var rPeg = 0.93 * R;
     var pegRadius = 0.018 * R;
+    var BOGEN_LAENGE = twoPi * 0.90 * R / SEG_COUNT;
+    var BALL_STANDARD = BOGEN_LAENGE / 2;
     function gravitation() {
         var g = parseFloat(window.RAD_GRAV);
         if (window.RAD_TEST && window.RAD_GRAV_LIVE) g = parseFloat(window.RAD_GRAV_LIVE);
@@ -55,15 +56,18 @@
         return '';
     }
 
-    var BALL_STANDARD = 0.028 * R;
-    var BALL_SCALE = Math.min(2.7, Math.max(0.7, parseFloat(window.RAD_BALL || '1.8') || 1.8));
+    var BALL_SCALE = Math.min(2, Math.max(1, parseFloat(window.RAD_BALL || '1.8') || 1.8));
     var ballRadius = BALL_STANDARD * BALL_SCALE;
+    var trackR = R - ballRadius - 2;
+    var rPeg = Math.max(rInner + ballRadius + pegRadius + 0.02 * R, R - 2 * ballRadius - pegRadius - 0.02 * R);
     function frischeBallGroesse() {
         var s = BALL_SCALE;
         if (window.RAD_TEST && window.RAD_BALL_LIVE) {
-            s = Math.min(2.7, Math.max(0.7, parseFloat(window.RAD_BALL_LIVE) || BALL_SCALE));
+            s = Math.min(2, Math.max(1, parseFloat(window.RAD_BALL_LIVE) || BALL_SCALE));
         }
         ballRadius = BALL_STANDARD * s;
+        trackR = R - ballRadius - 2;
+        rPeg = Math.max(rInner + ballRadius + pegRadius + 0.02 * R, R - 2 * ballRadius - pegRadius - 0.02 * R);
     }
     function elastizitaet() {
         var e = parseFloat(window.RAD_ELAST);
@@ -90,7 +94,7 @@
     var letzteTs = 0;
 
     /* ---- Sound (Web Audio, synthetisiert) ---- */
-    var audioCtx = null, surr = null;
+    var audioCtx = null, surr = null, klangO1 = null, klangO2 = null, klangG = null;
     var muted = (typeof localStorage !== 'undefined') && localStorage.getItem('rad_muted') === '1';
     var letzterKlang = 0;
     function audio() {
@@ -108,19 +112,21 @@
         o1.connect(f); o2.connect(f); f.connect(g); g.connect(audioCtx.destination);
         o1.start(); o2.start();
         surr = { o1: o1, o2: o2, f: f, g: g };
+        klangO1 = audioCtx.createOscillator(); klangO1.type = 'triangle';
+        klangO2 = audioCtx.createOscillator(); klangO2.type = 'square';
+        klangG = audioCtx.createGain(); klangG.gain.value = 0;
+        klangO1.connect(klangG); klangO2.connect(klangG); klangG.connect(audioCtx.destination);
+        klangO1.start(); klangO2.start();
         return audioCtx;
     }
     function klang(freq, vol) {
-        if (!audioCtx || muted || vol <= 0) return;
+        if (!audioCtx || muted || vol <= 0 || !klangG) return;
         var t = audioCtx.currentTime;
-        var o = audioCtx.createOscillator(); o.type = 'triangle'; o.frequency.value = freq;
-        var o2 = audioCtx.createOscillator(); o2.type = 'square'; o2.frequency.value = freq * 1.5;
-        var g = audioCtx.createGain();
-        g.gain.setValueAtTime(Math.min(0.18, vol), t);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
-        o.connect(g); o2.connect(g); g.connect(audioCtx.destination);
-        o.start(t); o2.start(t);
-        o.stop(t + 0.08); o2.stop(t + 0.08);
+        klangO1.frequency.setValueAtTime(freq, t);
+        klangO2.frequency.setValueAtTime(freq * 1.5, t);
+        klangG.gain.cancelScheduledValues(t);
+        klangG.gain.setValueAtTime(Math.min(0.18, vol), t);
+        klangG.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
     }
     function schlag(freq, staerke) {
         var now = performance.now();
@@ -314,12 +320,12 @@
         var wr0 = parseFloat(window.RAD_WIDERSTAND);
         if (isNaN(wr0) || wr0 <= 0) wr0 = 1;
         var startFaktor = Math.sqrt(cfg.laufzeit) / ((0.7 + 0.3 * wr0) * (0.55 + 0.45 * startWiderstand()));
-        wheelVel = (4 + intensity * 14) * startFaktor;
+        wheelVel = Math.min(11, (4 + intensity * 14) * startFaktor);
         var a0 = Math.random() * twoPi;
-        var r0 = 0.94 * R;
+        var r0 = trackR;
         bx = cx + Math.cos(a0) * r0;
         by = cy + Math.sin(a0) * r0;
-        var vt0 = -(7 + intensity * 18) * startFaktor * r0;
+        var vt0 = -(5 + intensity * 11) * startFaktor * r0;
         vx = vt0 * (-Math.sin(a0));
         vy = vt0 * Math.cos(a0);
         isSettled = false;
@@ -328,6 +334,98 @@
         letzteTs = performance.now();
         e.preventDefault();
     });
+
+    function ballSchritt(h, wr, pegList) {
+        var E = elastizitaet();
+        var ballDrag = 0.30 + 0.55 * wr;
+        vy += gravitation() * h;
+        var dF = Math.exp(-ballDrag * h);
+        vx *= dF; vy *= dF;
+        bx += vx * h; by += vy * h;
+        var dx = bx - cx, dy = by - cy;
+        var r = Math.hypot(dx, dy) || 0.0001;
+        var ca = dx / r, sa = dy / r;
+        if (r < rPeg - 2) {
+            var vt = vx * (-sa) + vy * ca;
+            var vr = vx * ca + vy * sa;
+            vt += (wheelVel * r - vt) * Math.min(1, 1.2 * h);
+            vx = vr * ca + vt * (-sa);
+            vy = vr * sa + vt * ca;
+        }
+        if (r > trackR) {
+            bx = cx + ca * trackR;
+            by = cy + sa * trackR;
+            var vn = vx * ca + vy * sa;
+            if (vn > 0) {
+                vx -= (1 + E) * vn * ca;
+                vy -= (1 + E) * vn * sa;
+                schlag(600, vn * 0.7);
+            }
+        }
+        r = Math.hypot(bx - cx, by - cy) || 0.0001;
+        if (r < rInner + ballRadius) {
+            var ca2 = (bx - cx) / r, sa2 = (by - cy) / r;
+            bx = cx + ca2 * (rInner + ballRadius);
+            by = cy + sa2 * (rInner + ballRadius);
+            var vn2 = vx * ca2 + vy * sa2;
+            if (vn2 < 0) {
+                vx -= (1 + E) * vn2 * ca2;
+                vy -= (1 + E) * vn2 * sa2;
+                var vn3 = vx * ca2 + vy * sa2;
+                if (vn3 < 30) { vx += (30 - vn3) * ca2; vy += (30 - vn3) * sa2; }
+                var jt = (Math.random() - 0.5) * 90;
+                vx += -sa2 * jt; vy += ca2 * jt;
+                schlag(950, Math.abs(vn2));
+            }
+        }
+        for (var i = 0; i < pegList.length; i++) {
+            var pdx = bx - pegList[i].x, pdy = by - pegList[i].y;
+            var dist = Math.hypot(pdx, pdy);
+            var minD = ballRadius + pegRadius;
+            if (dist < minD && dist > 0.0001) {
+                var nx = pdx / dist, ny = pdy / dist;
+                bx = pegList[i].x + nx * minD;
+                by = pegList[i].y + ny * minD;
+                var vn4 = vx * nx + vy * ny;
+                if (vn4 < 0) {
+                    vx -= (1 + E) * vn4 * nx;
+                    vy -= (1 + E) * vn4 * ny;
+                }
+                if (-vn4 > 60) {
+                    var vj = (Math.random() - 0.5) * 100;
+                    vx += -ny * vj; vy += nx * vj;
+                    schlag(600, Math.abs(vn4));
+                }
+                break;
+            }
+        }
+        var sp = Math.hypot(vx, vy);
+        if (sp > 5000) { vx *= 5000 / sp; vy *= 5000 / sp; }
+        var dx2 = bx - cx, dy2 = by - cy;
+        var r2 = Math.hypot(dx2, dy2) || 0.0001;
+        var ca3 = dx2 / r2, sa3 = dy2 / r2;
+        var vtB = vx * (-sa3) + vy * ca3;
+        var vrB = vx * ca3 + vy * sa3;
+        var omegaB = vtB / r2;
+        var unten = Math.sin(Math.atan2(dy2, dx2)) >= 0.5;
+        if (unten && Math.abs(wheelVel) < 4.5 && Math.abs(omegaB - wheelVel) < 1.0 && Math.abs(vrB) < 40 && r2 >= trackR - 0.12 * R) {
+            var aBall = Math.atan2(dy2, dx2);
+            var rel = (((aBall - wheelAngle) % twoPi) + twoPi) % twoPi;
+            var gelandet = Math.floor(rel / SECTOR) % SEG_COUNT;
+            if (preset !== null && preset !== undefined && gelandet !== preset) {
+                var aNeu = wheelAngle + (preset + Math.random()) * SECTOR;
+                bx = cx + Math.cos(aNeu) * trackR;
+                by = cy + Math.sin(aNeu) * trackR;
+                rel = preset * SECTOR;
+            }
+            var seg = Math.floor(rel / SECTOR) % SEG_COUNT;
+            pocketOffset = (seg + 0.5) * SECTOR;
+            bx = cx + Math.cos(wheelAngle + pocketOffset) * trackR;
+            by = cy + Math.sin(wheelAngle + pocketOffset) * trackR;
+            isSettled = true;
+            window._radSegment = seg;
+        }
+    }
 
     function physique(dt) {
         if (!isFinite(bx) || !isFinite(by) || !isFinite(vx) || !isFinite(vy)) {
@@ -342,109 +440,27 @@
         wheelVel *= Math.exp(-baseDecay * speedBoost * dt);
         wheelAngle = (wheelAngle + wheelVel * dt) % twoPi;
         if (!isSettled) {
-            var E = elastizitaet();
-            var ballDrag = 0.30 + 0.55 * wr;
-            vy += gravitation() * dt;
-            var dF = Math.exp(-ballDrag * dt);
-            vx *= dF; vy *= dF;
-            bx += vx * dt; by += vy * dt;
-            var dx = bx - cx, dy = by - cy;
-            var r = Math.hypot(dx, dy) || 0.0001;
-            var ca = dx / r, sa = dy / r;
-            if (r < rPeg - 2) {
-                var vt = vx * (-sa) + vy * ca;
-                var vr = vx * ca + vy * sa;
-                vt += (wheelVel * r - vt) * Math.min(1, 4 * dt);
-                vx = vr * ca + vt * (-sa);
-                vy = vr * sa + vt * ca;
-            }
-            if (r > R - ballRadius) {
-                bx = cx + ca * (R - ballRadius);
-                by = cy + sa * (R - ballRadius);
-                var vn = vx * ca + vy * sa;
-                if (vn > 0) {
-                    vx -= (1 + E) * vn * ca;
-                    vy -= (1 + E) * vn * sa;
-                    schlag(600, vn * 0.7);
-                }
-            }
-            r = Math.hypot(bx - cx, by - cy) || 0.0001;
-            if (r < rInner + ballRadius) {
-                var ca2 = (bx - cx) / r, sa2 = (by - cy) / r;
-                bx = cx + ca2 * (rInner + ballRadius);
-                by = cy + sa2 * (rInner + ballRadius);
-                var vn2 = vx * ca2 + vy * sa2;
-                if (vn2 < 0) {
-                    vx -= (1 + E) * vn2 * ca2;
-                    vy -= (1 + E) * vn2 * sa2;
-                    var vn3 = vx * ca2 + vy * sa2;
-                    if (vn3 < 30) { vx += (30 - vn3) * ca2; vy += (30 - vn3) * sa2; }
-                    var jt = (Math.random() - 0.5) * 90;
-                    vx += -sa2 * jt; vy += ca2 * jt;
-                    schlag(950, Math.abs(vn2));
-                }
-            }
             var pegList = pegs();
-            for (var i = 0; i < pegList.length; i++) {
-                var pdx = bx - pegList[i].x, pdy = by - pegList[i].y;
-                var dist = Math.hypot(pdx, pdy);
-                var minD = ballRadius + pegRadius;
-                if (dist < minD && dist > 0.0001) {
-                    var nx = pdx / dist, ny = pdy / dist;
-                    bx = pegList[i].x + nx * minD;
-                    by = pegList[i].y + ny * minD;
-                    var vn4 = vx * nx + vy * ny;
-                    if (vn4 < 0) {
-                        vx -= (1 + E) * vn4 * nx;
-                        vy -= (1 + E) * vn4 * ny;
-                    }
-                    var vj = (Math.random() - 0.5) * 100;
-                    vx += -ny * vj; vy += nx * vj;
-                    schlag(600, Math.abs(vn4));
-                    break;
-                }
-            }
-            var sp = Math.hypot(vx, vy);
-            if (sp > 8000) { vx *= 8000 / sp; vy *= 8000 / sp; }
-            var dx2 = bx - cx, dy2 = by - cy;
-            var r2 = Math.hypot(dx2, dy2) || 0.0001;
-            var ca3 = dx2 / r2, sa3 = dy2 / r2;
-            var vtB = vx * (-sa3) + vy * ca3;
-            var vrB = vx * ca3 + vy * sa3;
-            var omegaB = vtB / r2;
-            var unten = Math.sin(Math.atan2(dy2, dx2)) >= 0.5;
-            if (unten && Math.abs(omegaB) < 1.2 && Math.abs(vrB) < 35 && r2 < 0.84 * R) {
-                var rNeu = Math.min(0.90 * R, r2 + 0.55 * R * dt);
-                bx = cx + ca3 * rNeu;
-                by = cy + sa3 * rNeu;
-                vtB = wheelVel * rNeu;
-                vx = vtB * (-sa3);
-                vy = vtB * ca3;
-                r2 = rNeu;
-                omegaB = vtB / rNeu;
-                vrB = 0;
-            }
-            if (unten && Math.abs(omegaB - wheelVel) < 1.1 && Math.abs(vrB) < 35 && r2 >= 0.84 * R) {
-                var aBall = Math.atan2(dy2, dx2);
-                var rel = (((aBall - wheelAngle) % twoPi) + twoPi) % twoPi;
-                var gelandet = Math.floor(rel / SECTOR) % SEG_COUNT;
-                if (preset !== null && preset !== undefined && gelandet !== preset) {
-                    var aNeu = wheelAngle + (preset + Math.random()) * SECTOR;
-                    bx = cx + Math.cos(aNeu) * 0.90 * R;
-                    by = cy + Math.sin(aNeu) * 0.90 * R;
-                    rel = preset * SECTOR;
-                }
-                var seg = Math.floor(rel / SECTOR) % SEG_COUNT;
-                pocketOffset = (seg + 0.5) * SECTOR;
-                bx = cx + Math.cos(wheelAngle + pocketOffset) * 0.90 * R;
-                by = cy + Math.sin(wheelAngle + pocketOffset) * 0.90 * R;
-                isSettled = true;
-                window._radSegment = seg;
+            var schritte = 1 + Math.floor(Math.hypot(vx, vy) * dt / Math.max(4, ballRadius * 0.4));
+            if (schritte > 12) schritte = 12;
+            var h = dt / schritte;
+            for (var s = 0; s < schritte; s++) {
+                ballSchritt(h, wr, pegList);
+                if (isSettled) break;
             }
         } else {
             var aw = wheelAngle + (pocketOffset || 0);
-            bx = cx + Math.cos(aw) * 0.90 * R;
-            by = cy + Math.sin(aw) * 0.90 * R;
+            if (Math.sin(aw) < -0.05) {
+                isSettled = false;
+                pocketOffset = null;
+                bx = cx + Math.cos(aw) * trackR;
+                by = cy + Math.sin(aw) * trackR;
+                vx = -Math.sin(aw) * wheelVel * trackR;
+                vy = Math.cos(aw) * wheelVel * trackR;
+            } else {
+                bx = cx + Math.cos(aw) * trackR;
+                by = cy + Math.sin(aw) * trackR;
+            }
         }
     }
 
