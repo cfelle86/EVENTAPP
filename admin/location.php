@@ -182,7 +182,8 @@ document.getElementById('radar-test').onclick = function () {
         const v = parseFloat(el.value);
         return isNaN(v) ? dflt : v;
     };
-    const stil = String(Math.round(val('radar_stil', 1)));
+    const stilEl = document.querySelector('[name=radar_stil]:checked');
+    const stil = String(stilEl ? Math.round(parseFloat(stilEl.value)) : 1);
     const dauer = val('radar_dauer', 4) > 0 ? val('radar_dauer', 4) : 4;
     testHandle = startRadarIntro(map, {
         stil: parseInt(stil, 10),
@@ -193,7 +194,7 @@ document.getElementById('radar-test').onclick = function () {
         abdunkeln: val('radar_abdunkeln', 70),
         dimmung: val('radar_dimmung', 50),
         pingDurchgaenge: Math.max(0, Math.round(val('radar_ping', 1))),
-        farbe: document.querySelector('[name=radar_farbe' + stil + ']').value,
+        farbe: (document.querySelector('[name=radar_farbe' + stil + ']') || { value: '#39ff14' }).value,
         gegenlaeufer: Math.round(val('radar_gegenlaeufer', 8)),
         ringSpeed: val('radar_ring_speed', 1),
         ringe: Math.round(val('radar_ringe', 3)),
