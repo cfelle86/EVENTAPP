@@ -294,7 +294,7 @@
     var radGebautSkal = '';
     var labelFont = '';
     function baueRad() {
-        labelFont = '700 ' + Math.max(9, Math.round(R * 0.048)) + 'px sans-serif';
+        labelFont = '700 ' + (Math.max(9, Math.round(R * 0.048)) + 4) + 'px sans-serif';
         rctx.clearRect(0, 0, cw, chh);
         rctx.save();
         rctx.translate(cx, cy);
