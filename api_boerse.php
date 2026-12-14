@@ -12,6 +12,7 @@ function json_out(array $data): void
 
 $u = current_user();
 if (!$u) json_out(['ok' => false, 'error' => 'Nicht eingeloggt.']);
+if (sperre_aktiv($u)) json_out(['ok' => false, 'error' => 'Dein Konto ist gesperrt.']);
 $uid = (int)$u['id'];
 
 $action = $_POST['action'] ?? '';

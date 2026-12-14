@@ -685,3 +685,24 @@ label.fld { display: block; font-size: .8rem; color: var(--muted); margin-bottom
     70% { transform: scale(1.45); opacity: .55; filter: brightness(2.2); border-radius: 50%; }
     100% { transform: scale(1.8); opacity: 0; filter: brightness(3); border-radius: 50%; }
 }
+
+/* ---- Sperrbildschirm ---- */
+.sperre-box {
+    background: #000;
+    color: #fff;
+    text-align: center;
+    max-width: 480px;
+    padding: 32px 28px;
+    border: 1px solid #222;
+    border-radius: 16px;
+}
+.sperre-box h1 { font-size: 1.6rem; margin-bottom: 10px; }
+.sperre-count {
+    font-size: 2rem;
+    font-weight: 800;
+    color: #ff5c7a;
+    letter-spacing: 1px;
+    margin: 10px 0;
+}
+.sperre-grund { color: #ffb3c1; margin-bottom: 8px; }
+.sperre-box .muted { color: #888; font-size: .86rem; }

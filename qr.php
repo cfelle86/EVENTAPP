@@ -18,6 +18,11 @@ foreach ($offeneGewinne as $g) {
 
 $payCode = 'MFR-PAY:' . $u['id'] . ':' . $u['qr_token'];
 $rideCode = $ride ? 'MFR-RIDE:' . $ride['id'] . ':' . $ride['qr_token'] : null;
+$ticket = null;
+foreach (tickets_meine((int)$u['id']) as $t) {
+    if ($t['status'] === 'gueltig') { $ticket = $t; break; }
+}
+$ticketCode = $ticket ? 'MFR-TICKET:' . $ticket['id'] . ':' . $ticket['qr_token'] : null;
 
 include __DIR__ . '/header.php';
 ?>
@@ -67,6 +72,18 @@ include __DIR__ . '/header.php';
     </div>
 <?php endif; ?>
 
+<?php if ($ticket): ?>
+    <div class="card center" style="max-width:520px;margin:18px auto 0">
+        <h2>🎟️ Mein Ticket: <?= h($ticket['typ_name'] ?? 'Ticket') ?></h2>
+        <p class="muted"><?= $ticket['event_titel'] ? h($ticket['event_titel']) . ' · ' : '' ?><?= (float)$ticket['preis_bezahlt'] > 0 ? 'Bezahlt: ' . money((float)$ticket['preis_bezahlt']) : 'Kostenlos' ?><?= $ticket['einlass_bis'] ? ' · ⏰ Einlass nur bis ' . h($ticket['einlass_bis']) . ' Uhr' : '' ?></p>
+        <div class="qrbox">
+            <div class="qr-code" id="ticketqr"></div>
+            <div class="label">Am Eingang scannen lassen – nur einmal gültig</div>
+        </div>
+        <p class="muted" style="margin-top:12px;word-break:break-all"><?= h($ticketCode) ?></p>
+    </div>
+<?php endif; ?>
+
 <div class="card" style="max-width:520px;margin:18px auto 0">
     <h3>So funktioniert's</h3>
     <p class="muted">1. Guthaben aufladen (Guthaben-Seite) → 2. QR an der Kasse scannen lassen → Betrag wird direkt vom Guthaben abgebucht. Das Guthaben ist nicht auszahlbar.</p>
@@ -80,6 +97,9 @@ new QRCode(document.getElementById('freeqr'), { text: <?= json_encode($freikarte
 <?php endif; ?>
 <?php if ($rideCode): ?>
 new QRCode(document.getElementById('rideqr'), { text: <?= json_encode($rideCode) ?>, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+<?php endif; ?>
+<?php if ($ticketCode): ?>
+new QRCode(document.getElementById('ticketqr'), { text: <?= json_encode($ticketCode) ?>, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
 <?php endif; ?>
 </script>
 

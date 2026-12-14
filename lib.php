@@ -512,3 +512,93 @@ function boerse_history(int $drinkId, int $limit = 30): array
     $st->execute([$drinkId]);
     return array_reverse($st->fetchAll());
 }
+
+/* ================= Sperren ================= */
+
+function sperre_aktiv(?array $u): ?array
+{
+    if (!$u || empty($u['sperre_bis'])) return null;
+    if (strtotime((string)$u['sperre_bis']) <= time()) return null;
+    return ['bis' => (string)$u['sperre_bis'], 'grund' => (string)($u['sperre_grund'] ?? '')];
+}
+
+function sperre_rest_text(string $bis): string
+{
+    $rest = max(0, strtotime($bis) - time());
+    $tage = (int)floor($rest / 86400);
+    $std = (int)floor(($rest % 86400) / 3600);
+    $min = (int)floor(($rest % 3600) / 60);
+    if ($tage > 0) return $tage . ' Tage, ' . $std . ' Std.';
+    if ($std > 0) return $std . ' Std., ' . $min . ' Min.';
+    return $min . ' Min.';
+}
+
+/* ================= Tickets ================= */
+
+function ticket_nachkauf_modus(): string
+{
+    $m = boerse_setting('ticket_nachkauf', 'guthaben');
+    return in_array($m, ['guthaben', 'kasse'], true) ? $m : 'guthaben';
+}
+
+function ticket_typen_fuer_event(?int $eventId, ?array $u = null): array
+{
+    if ($eventId) {
+        $st = db()->prepare('SELECT * FROM ticket_typen WHERE aktiv = 1 AND (event_id = ? OR event_id IS NULL) ORDER BY preis ASC');
+        $st->execute([$eventId]);
+    } else {
+        $st = db()->query('SELECT * FROM ticket_typen WHERE aktiv = 1 AND event_id IS NULL ORDER BY preis ASC');
+    }
+    if (!$u) return $st->fetchAll();
+    $out = [];
+    foreach ($st->fetchAll() as $t) {
+        $g = $t['ziel_geschlecht'] ?? 'alle';
+        if ($g !== 'alle' && $g !== $u['geschlecht']) continue;
+        $alter = (int)age($u['geburtsdatum']);
+        if ($alter < (int)($t['ziel_alter_min'] ?? 14) || $alter > (int)($t['ziel_alter_max'] ?? 99)) continue;
+        $out[] = $t;
+    }
+    return $out;
+}
+
+function ticket_hoechstpreis(?int $eventId, ?array $u = null): float
+{
+    $max = 0.0;
+    foreach (ticket_typen_fuer_event($eventId, $u) as $t) {
+        $max = max($max, (float)$t['preis']);
+    }
+    return $max;
+}
+
+function ticket_kaufen(array $u, int $typId): array
+{
+    $st = db()->prepare('SELECT * FROM ticket_typen WHERE id = ? AND aktiv = 1');
+    $st->execute([$typId]);
+    $typ = $st->fetch();
+    if (!$typ) return ['ok' => false, 'error' => 'Ticket-Typ nicht verfügbar.'];
+    $g = $typ['ziel_geschlecht'] ?? 'alle';
+    if ($g !== 'alle' && $g !== $u['geschlecht']) return ['ok' => false, 'error' => 'Dieses Ticket gilt nicht für deine Zielgruppe.'];
+    $alter = (int)age($u['geburtsdatum']);
+    if ($alter < (int)($typ['ziel_alter_min'] ?? 14) || $alter > (int)($typ['ziel_alter_max'] ?? 99)) {
+        return ['ok' => false, 'error' => 'Dieses Ticket gilt nicht für deine Zielgruppe.'];
+    }
+    $preis = (float)$typ['preis'];
+    if ((float)$u['guthaben'] < $preis) return ['ok' => false, 'error' => 'Nicht genug Guthaben (' . money((float)$u['guthaben']) . '). Lade es unter "Guthaben" auf.'];
+
+    $token = new_qr_token();
+    db()->prepare('INSERT INTO tickets (user_id, event_id, typ_id, preis_bezahlt, status, qr_token, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        ->execute([(int)$u['id'], $typ['event_id'] !== null ? (int)$typ['event_id'] : null, $typId, $preis, 'gueltig', $token, date('Y-m-d H:i:s')]);
+    $tid = (int)db()->lastInsertId();
+    adjust_balance((int)$u['id'], -$preis, 'ticket_kauf', 'Ticket "' . $typ['name'] . '" (#' . $tid . ')');
+    notify((int)$u['id'], 'ticket', '🎟️ Ticket "' . $typ['name'] . '" gekauft (' . money($preis) . '). Dein QR liegt unter Bezahlen.', 'qr.php');
+    return ['ok' => true, 'ticket_id' => $tid, 'name' => $typ['name'], 'preis' => $preis];
+}
+
+function tickets_meine(int $userId): array
+{
+    $st = db()->prepare('SELECT t.*, tt.name AS typ_name, tt.einlass_bis, e.titel AS event_titel, e.datum AS event_datum
+        FROM tickets t LEFT JOIN ticket_typen tt ON tt.id = t.typ_id LEFT JOIN events e ON e.id = t.event_id
+        WHERE t.user_id = ? ORDER BY t.id DESC');
+    $st->execute([$userId]);
+    return $st->fetchAll();
+}

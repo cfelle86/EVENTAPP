@@ -28,6 +28,11 @@ include __DIR__ . '/../header.php';
         ['🗺️', 'Fahrten & Gesuche', 'Gelbe Streifen & Gesuche löschen', 'fahrten.php'],
         ['📷', 'QR scannen (Theke)', 'Bezahlung per Besucher-QR & Freikarten', 'scan.php'],
         ['🎯', 'Aktionen & Spiele', 'Gewinnspiele für Zielgruppen (Quiz, Rad, Rubbellos)', 'aktionen.php'],
+        ['🎵', 'DJ-Chart-Game', 'Song-Pool, Runden starten & Auszahlung', 'charts.php'],
+        ['📈', 'Börsencrash', 'Getränke-Kurse, Mechanik & Marktereignisse', 'boerse.php'],
+        ['📊', 'Statistiken', 'Teilnahmen, Auszahlungsquote, Geschlecht & Alter', 'statistik.php'],
+        ['🎟️', 'Tickets & Preise', 'Ticket-Typen, Bedingungen & Zielgruppen', 'tickets.php'],
+        ['🚫', 'Sperren', 'Störenfriede identifizieren & sperren', 'sperren.php'],
         ['📒', 'Transaktionen', 'Alle Kontobewegungen', 'transactions.php'],
     ] as $item): ?>
         <div class="card">

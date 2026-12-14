@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         header('Location: scan.php');
         exit;
-    } elseif ($action === 'lookup' && count($parts) === 3 && in_array($parts[0], ['MFR-PAY', 'MFR-RIDE', 'MFR-FREE'], true)) {
+    } elseif ($action === 'lookup' && count($parts) === 3 && in_array($parts[0], ['MFR-PAY', 'MFR-RIDE', 'MFR-FREE', 'MFR-TICKET'], true)) {
         if ($parts[0] === 'MFR-PAY') {
             $st = db()->prepare('SELECT * FROM users WHERE id = ?');
             $st->execute([(int)$parts[1]]);
@@ -94,6 +94,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             set_flash('Unbekannter oder bereits eingelöster Freikarten-QR-Code.', 'error');
         }
+    } elseif ($action === 'lookup' && count($parts) === 3 && $parts[0] === 'MFR-TICKET') {
+        $st = db()->prepare("SELECT t.*, tt.name AS typ_name, tt.einlass_bis, tt.event_id AS typ_event_id, e.titel AS event_titel
+            FROM tickets t LEFT JOIN ticket_typen tt ON tt.id = t.typ_id LEFT JOIN events e ON e.id = t.event_id
+            WHERE t.id = ? AND t.qr_token = ?");
+        $st->execute([(int)$parts[1], $code]);
+        $tk = $st->fetch();
+        if ($tk && $tk['status'] === 'gueltig') {
+            $lookup = ['type' => 'ticket', 'ticket' => $tk];
+            $lookupType = 'ticket';
+        } else {
+            set_flash('Ticket nicht gefunden oder bereits eingelöst.', 'error');
+        }
+    } elseif ($action === 'einloesen_ticket') {
+        $tid = (int)$_POST['ticket_id'];
+        $st = db()->prepare("SELECT t.*, tt.name AS typ_name, tt.einlass_bis, tt.event_id AS typ_event_id FROM tickets t LEFT JOIN ticket_typen tt ON tt.id = t.typ_id WHERE t.id = ? AND t.status = 'gueltig'");
+        $st->execute([$tid]);
+        $tk = $st->fetch();
+        if (!$tk) {
+            set_flash('Ticket nicht (mehr) gültig.', 'error');
+        } else {
+            $user = fetch_user((int)$tk['user_id']);
+            $hinweis = '';
+            $spaet = $tk['einlass_bis'] && date('H:i') > (string)$tk['einlass_bis'];
+            if ($spaet) {
+                $differenz = round(ticket_hoechstpreis($tk['typ_event_id'] !== null ? (int)$tk['typ_event_id'] : null, $user) - (float)$tk['preis_bezahlt'], 2);
+                if ($differenz > 0) {
+                    if (ticket_nachkauf_modus() === 'guthaben' && $user && (float)$user['guthaben'] >= $differenz) {
+                        adjust_balance((int)$tk['user_id'], -$differenz, 'ticket_nachkauf', 'Differenz nach Einlass-Bedingung (Ticket #' . $tid . ')');
+                        $hinweis = ' Spät-Einlass: Differenz ' . money($differenz) . ' wurde vom Guthaben abgezogen.';
+                    } else {
+                        $hinweis = ' ⚠️ Spät-Einlass: Differenz von ' . money($differenz) . ' wird ' . (ticket_nachkauf_modus() === 'kasse' ? 'an der Kasse bezahlt' : 'vom Guthaben abgezogen (Guthaben reicht nicht – bitte an der Kasse kassieren)') . '.';
+                    }
+                }
+            }
+            db()->prepare("UPDATE tickets SET status = 'eingeloest' WHERE id = ?")->execute([$tid]);
+            set_flash('✅ Ticket "' . ($tk['typ_name'] ?? 'Ticket') . '" von ' . ($user ? $user['vorname'] : 'Nutzer #' . $tk['user_id']) . ' eingelöst. Eintritt gewähren.' . $hinweis);
+        }
+        header('Location: scan.php');
+        exit;
     } else {
         set_flash('Code konnte nicht gelesen werden. Format: MFR-PAY:id:token', 'error');
     }
@@ -140,6 +179,32 @@ include __DIR__ . '/../header.php';
             <input type="hidden" name="action" value="einloesen">
             <input type="hidden" name="gewinn_id" value="<?= (int)$lookup['gewinn']['id'] ?>">
             <button class="btn ok" type="submit">✅ Freikarte bestätigen (Eintritt gewähren)</button>
+        </form>
+    </div>
+<?php elseif ($lookupType === 'ticket' && $lookup): ?>
+    <div class="card" style="max-width:560px">
+        <h2>🎟️ Ticket einlösen</h2>
+        <p><strong><?= h($lookup['ticket']['typ_name'] ?? 'Ticket') ?></strong>
+            <?= $lookup['ticket']['event_titel'] ? '· ' . h($lookup['ticket']['event_titel']) : '' ?></p>
+        <?php
+            $tkUser = fetch_user((int)$lookup['ticket']['user_id']);
+            $tkSpaet = $lookup['ticket']['einlass_bis'] && date('H:i') > (string)$lookup['ticket']['einlass_bis'];
+            $tkDiff = 0.0;
+            if ($tkSpaet) {
+                $tkDiff = round(ticket_hoechstpreis($lookup['ticket']['typ_event_id'] !== null ? (int)$lookup['ticket']['typ_event_id'] : null, $tkUser) - (float)$lookup['ticket']['preis_bezahlt'], 2);
+            }
+        ?>
+        <p class="muted">
+            Bezahlt: <?= (float)$lookup['ticket']['preis_bezahlt'] > 0 ? money((float)$lookup['ticket']['preis_bezahlt']) : 'kostenlos' ?>
+            <?= $lookup['ticket']['einlass_bis'] ? '· Bedingung: Einlass bis ' . h($lookup['ticket']['einlass_bis']) . ' Uhr' : '' ?>
+        </p>
+        <?php if ($tkSpaet): ?>
+            <p class="warn">⏰ Spät-Einlass! <?= $tkDiff > 0 ? 'Differenz: <strong>' . money($tkDiff) . '</strong> – ' . (ticket_nachkauf_modus() === 'guthaben' ? 'wird beim Einlösen automatisch vom Guthaben abgezogen.' : 'wird an der Kasse bezahlt.') : 'Keine Differenz fällig.' ?></p>
+        <?php endif; ?>
+        <form method="post" action="scan.php">
+            <input type="hidden" name="action" value="einloesen_ticket">
+            <input type="hidden" name="ticket_id" value="<?= (int)$lookup['ticket']['id'] ?>">
+            <button class="btn ok" type="submit">✅ Ticket bestätigen (Eintritt gewähren)</button>
         </form>
     </div>
 <?php elseif ($lookupType === 'ride' && $lookup): ?>

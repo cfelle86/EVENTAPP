@@ -31,8 +31,39 @@ function db(): PDO
     }
 
     create_schema($pdo);
+    ensure_columns($pdo);
     seed_if_empty($pdo);
     return $pdo;
+}
+
+function ensure_columns(PDO $pdo): void
+{
+    $spalten = [
+        ['users', 'sperre_bis', DB_DRIVER === 'mysql' ? 'DATETIME DEFAULT NULL' : "TEXT DEFAULT NULL"],
+        ['users', 'sperre_grund', DB_DRIVER === 'mysql' ? "VARCHAR(255) DEFAULT NULL" : "TEXT DEFAULT NULL"],
+        ['ride_requests', 'gruppen', DB_DRIVER === 'mysql' ? 'TEXT DEFAULT NULL' : 'TEXT DEFAULT NULL'],
+        ['ticket_typen', 'ziel_geschlecht', DB_DRIVER === 'mysql' ? "VARCHAR(4) NOT NULL DEFAULT 'alle'" : "TEXT NOT NULL DEFAULT 'alle'"],
+        ['ticket_typen', 'ziel_alter_min', DB_DRIVER === 'mysql' ? 'INT NOT NULL DEFAULT 14' : 'INTEGER NOT NULL DEFAULT 14'],
+        ['ticket_typen', 'ziel_alter_max', DB_DRIVER === 'mysql' ? 'INT NOT NULL DEFAULT 99' : 'INTEGER NOT NULL DEFAULT 99'],
+    ];
+    foreach ($spalten as [$tabelle, $spalte, $ddl]) {
+        if (DB_DRIVER === 'mysql') {
+            $st = $pdo->prepare("SHOW COLUMNS FROM `$tabelle` LIKE ?");
+            $st->execute([$spalte]);
+            if (!$st->fetch()) {
+                $pdo->exec("ALTER TABLE `$tabelle` ADD COLUMN $ddl");
+            }
+        } else {
+            $st = $pdo->query("PRAGMA table_info($tabelle)");
+            $vorhanden = false;
+            foreach ($st->fetchAll() as $row) {
+                if (strcasecmp((string)$row['name'], $spalte) === 0) { $vorhanden = true; break; }
+            }
+            if (!$vorhanden) {
+                $pdo->exec("ALTER TABLE $tabelle ADD COLUMN $ddl");
+            }
+        }
+    }
 }
 
 function create_schema(PDO $pdo): void
@@ -90,6 +121,8 @@ function sqlite_schema(): array
             lat REAL DEFAULT NULL,
             lng REAL DEFAULT NULL,
             qr_token TEXT NOT NULL UNIQUE,
+            sperre_bis TEXT DEFAULT NULL,
+            sperre_grund TEXT DEFAULT NULL,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         )",
         "CREATE TABLE IF NOT EXISTS settings (
@@ -277,6 +310,27 @@ function sqlite_schema(): array
             preis REAL NOT NULL,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         )",
+        "CREATE TABLE IF NOT EXISTS ticket_typen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_id INTEGER DEFAULT NULL,
+            name TEXT NOT NULL,
+            preis REAL NOT NULL DEFAULT 8,
+            einlass_bis TEXT DEFAULT NULL,
+            ziel_geschlecht TEXT NOT NULL DEFAULT 'alle',
+            ziel_alter_min INTEGER NOT NULL DEFAULT 14,
+            ziel_alter_max INTEGER NOT NULL DEFAULT 99,
+            aktiv INTEGER NOT NULL DEFAULT 1
+        )",
+        "CREATE TABLE IF NOT EXISTS tickets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            event_id INTEGER DEFAULT NULL,
+            typ_id INTEGER NOT NULL,
+            preis_bezahlt REAL NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'gueltig',
+            qr_token TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )",
     ];
 }
 
@@ -304,6 +358,8 @@ function mysql_schema(): array
             lat DOUBLE DEFAULT NULL,
             lng DOUBLE DEFAULT NULL,
             qr_token VARCHAR(64) NOT NULL UNIQUE,
+            sperre_bis DATETIME DEFAULT NULL,
+            sperre_grund VARCHAR(255) DEFAULT NULL,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "CREATE TABLE IF NOT EXISTS settings (
@@ -489,6 +545,27 @@ function mysql_schema(): array
             drink_id INT NOT NULL,
             user_id INT NOT NULL,
             preis DECIMAL(10,2) NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS ticket_typen (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            event_id INT DEFAULT NULL,
+            name VARCHAR(80) NOT NULL,
+            preis DECIMAL(10,2) NOT NULL DEFAULT 8,
+            einlass_bis VARCHAR(5) DEFAULT NULL,
+            ziel_geschlecht VARCHAR(4) NOT NULL DEFAULT 'alle',
+            ziel_alter_min INT NOT NULL DEFAULT 14,
+            ziel_alter_max INT NOT NULL DEFAULT 99,
+            aktiv TINYINT NOT NULL DEFAULT 1
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS tickets (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            event_id INT DEFAULT NULL,
+            typ_id INT NOT NULL,
+            preis_bezahlt DECIMAL(10,2) NOT NULL DEFAULT 0,
+            status VARCHAR(16) NOT NULL DEFAULT 'gueltig',
+            qr_token VARCHAR(64) NOT NULL UNIQUE,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     ];

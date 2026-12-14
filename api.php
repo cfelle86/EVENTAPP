@@ -15,6 +15,9 @@ $u = current_user();
 if (!$u) {
     json_out(['ok' => false, 'error' => 'Nicht eingeloggt.']);
 }
+if (sperre_aktiv($u)) {
+    json_out(['ok' => false, 'error' => 'Dein Konto ist gesperrt.']);
+}
 
 $action = $_REQUEST['action'] ?? '';
 $db = db();

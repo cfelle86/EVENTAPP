@@ -54,6 +54,19 @@ include __DIR__ . '/header.php';
     </div>
 <?php endif; ?>
 
+<?php if ($u):
+    $naechstesEvent = $events ? $events[0] : null;
+    $ticketTypen = $naechstesEvent ? ticket_typen_fuer_event((int)$naechstesEvent['id'], $u) : [];
+?>
+<?php if ($naechstesEvent && $ticketTypen): ?>
+    <div class="card aktion-tile center">
+        <h2>🎟️ Ticket-Angebote: <?= h($naechstesEvent['titel']) ?></h2>
+        <p class="muted"><?= implode(' · ', array_map(fn($t) => h($t['name']) . ' ' . ((float)$t['preis'] > 0 ? money((float)$t['preis']) : 'kostenlos') . ($t['einlass_bis'] ? ' (bis ' . h($t['einlass_bis']) . ' Uhr)' : ''), $ticketTypen)) ?></p>
+        <a class="btn" href="tickets.php">Tickets ansehen & kaufen</a>
+    </div>
+<?php endif; ?>
+<?php endif; ?>
+
 <?php if ($u && $notifs): ?>
     <div class="card">
         <h2>🔔 Benachrichtigungen</h2>
