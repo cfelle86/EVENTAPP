@@ -69,7 +69,17 @@
     var trackR = rPeg - ballRadius - pegRadius;
     function frischeBallGroesse() {
         var skal = radiusSkalierung();
-        R = Math.min(R0 * (1 + skal), Math.min(cw, chh) / 2 - 2);
+        var noetig = Math.ceil(R0 * (1 + skal) * 2 + 8);
+        if (cw !== noetig) {
+            var ocx = cx, ocy = cy;
+            canvas.width = noetig; canvas.height = noetig;
+            radCanvas.width = noetig; radCanvas.height = noetig;
+            cw = noetig; chh = noetig;
+            cx = cw / 2; cy = chh / 2;
+            if (isFinite(bx) && isFinite(by)) { bx += cx - ocx; by += cy - ocy; }
+            radGebautSkal = null;
+        }
+        R = R0 * (1 + skal);
         rInner = 0.40 * R;
         rPeg = 0.93 * R;
         pegRadius = 0.018 * R;
