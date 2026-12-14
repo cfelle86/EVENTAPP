@@ -3,7 +3,8 @@ require_once __DIR__ . '/lib.php';
 
 header('Content-Type: text/html; charset=utf-8');
 echo '<h1>🔧 Mitfahr-Radar Diagnose</h1>';
-echo '<p style="font-family:monospace;background:#f4f4f4;padding:4px 8px;display:inline-block">PHP-Version: ' . PHP_VERSION . '</p>';
+echo '<p style="font-family:monospace;background:#f4f4f4;padding:4px 8px;display:inline-block">PHP-Version: ' . PHP_VERSION . '</p><br>';
+echo '<p style="font-family:monospace;background:#fff3cd;padding:4px 8px;display:inline-block"><b>Skript-Stand: ' . (defined('APP_BUILD') ? APP_BUILD : 'UNBEKANNT (config.php ist alt!)') . '</b> &middot; db.php auf Server vom: ' . date('d.m.Y H:i:s', @filemtime(__DIR__ . '/db.php') ?: 0) . '</p>';
 
 function diag(string $titel, callable $fn): void
 {
