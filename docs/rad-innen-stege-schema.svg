@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 560" font-family="sans-serif">
+  <defs>
+    <marker id="pfeil" markerWidth="10" markerHeight="10" refX="6" refY="3" orient="auto">
+      <path d="M0,0 L7,3 L0,6 Z" fill="#E53935"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="940" height="560" fill="#ffffff"/>
+  <text x="470" y="34" text-anchor="middle" font-size="20" font-weight="bold" fill="#222">Glücksrad von oben: Innen-Stege am inneren Kreis – zwei Varianten</text>
+
+  <!-- ================= Panel 1: Spitzen ================= -->
+  <g>
+    <circle cx="235" cy="330" r="170" fill="#e8e8e8" stroke="#888" stroke-width="3"/>
+    <circle cx="235" cy="330" r="72" fill="#1b1f2a" stroke="#0d0f15" stroke-width="3"/>
+
+    <!-- Steg-Kranz aussen (am Rand des Aussenkreises) -->
+    <g fill="#22262f">
+      <circle cx="235" cy="160" r="4"/><circle cx="277" cy="164" r="4"/><circle cx="317" cy="180" r="4"/>
+      <circle cx="351" cy="206" r="4"/><circle cx="376" cy="241" r="4"/><circle cx="393" cy="281" r="4"/>
+      <circle cx="397" cy="330" r="4"/><circle cx="393" cy="379" r="4"/><circle cx="376" cy="419" r="4"/>
+      <circle cx="351" cy="454" r="4"/><circle cx="317" cy="480" r="4"/><circle cx="277" cy="496" r="4"/>
+      <circle cx="235" cy="500" r="4"/><circle cx="193" cy="496" r="4"/><circle cx="153" cy="480" r="4"/>
+      <circle cx="119" cy="454" r="4"/><circle cx="94" cy="419" r="4"/><circle cx="77" cy="379" r="4"/>
+      <circle cx="73" cy="330" r="4"/><circle cx="77" cy="281" r="4"/><circle cx="94" cy="241" r="4"/>
+      <circle cx="119" cy="206" r="4"/><circle cx="153" cy="180" r="4"/><circle cx="193" cy="164" r="4"/>
+    </g>
+
+    <!-- Kurze Spitzen am Innenkreis (nur Spitze kollidiert) -->
+    <g fill="#E53935">
+      <polygon points="235,254 243,240 227,240"/>
+      <polygon points="302,263 315,254 309,239"/>
+      <polygon points="307,330 321,338 321,322"/>
+      <polygon points="302,397 315,406 309,421"/>
+      <polygon points="235,406 243,420 227,420"/>
+      <polygon points="168,397 155,406 161,421"/>
+      <polygon points="163,330 149,338 149,322"/>
+      <polygon points="168,263 155,254 161,239"/>
+    </g>
+
+    <!-- Ballflugbahn: taucht ein, trifft Spitze, wird gestreut -->
+    <path d="M 388,205 Q 330,235 296,262" fill="none" stroke="#E53935" stroke-width="3" stroke-dasharray="7,5" marker-end="url(#pfeil)"/>
+    <path d="M 298,268 Q 340,310 372,318" fill="none" stroke="#E53935" stroke-width="3" stroke-dasharray="7,5" marker-end="url(#pfeil)"/>
+    <circle cx="388" cy="205" r="9" fill="#b71c1c"/>
+
+    <text x="235" y="72" text-anchor="middle" font-size="17" font-weight="bold" fill="#222">Variante 2: Kurze Spitzen</text>
+    <text x="235" y="94" text-anchor="middle" font-size="13" fill="#555">Nur die Spitze kollidiert: Ball wird punktuell abgelenkt</text>
+    <text x="235" y="112" text-anchor="middle" font-size="13" fill="#555">(dezent, wie die „Diamonds" beim Roulette)</text>
+    <text x="235" y="548" text-anchor="middle" font-size="13" fill="#E53935">gestrichelte Linie = Ballflugbahn</text>
+  </g>
+
+  <!-- ================= Panel 2: Speichen ================= -->
+  <g>
+    <circle cx="705" cy="330" r="170" fill="#e8e8e8" stroke="#888" stroke-width="3"/>
+    <circle cx="705" cy="330" r="72" fill="#1b1f2a" stroke="#0d0f15" stroke-width="3"/>
+
+    <!-- Steg-Kranz aussen -->
+    <g fill="#22262f">
+      <circle cx="705" cy="160" r="4"/><circle cx="747" cy="164" r="4"/><circle cx="787" cy="180" r="4"/>
+      <circle cx="821" cy="206" r="4"/><circle cx="846" cy="241" r="4"/><circle cx="863" cy="281" r="4"/>
+      <circle cx="867" cy="330" r="4"/><circle cx="863" cy="379" r="4"/><circle cx="846" cy="419" r="4"/>
+      <circle cx="821" cy="454" r="4"/><circle cx="787" cy="480" r="4"/><circle cx="747" cy="496" r="4"/>
+      <circle cx="705" cy="500" r="4"/><circle cx="663" cy="496" r="4"/><circle cx="623" cy="480" r="4"/>
+      <circle cx="589" cy="454" r="4"/><circle cx="564" cy="419" r="4"/><circle cx="547" cy="379" r="4"/>
+      <circle cx="543" cy="330" r="4"/><circle cx="547" cy="281" r="4"/><circle cx="564" cy="241" r="4"/>
+      <circle cx="589" cy="206" r="4"/><circle cx="623" cy="180" r="4"/><circle cx="663" cy="164" r="4"/>
+    </g>
+
+    <!-- Lange Speichen (ganze Laenge kollidiert) -->
+    <g stroke="#E53935" stroke-width="9" stroke-linecap="round">
+      <line x1="705" y1="254" x2="705" y2="212"/>
+      <line x1="771" y1="279" x2="805" y2="258"/>
+      <line x1="781" y1="330" x2="823" y2="330"/>
+      <line x1="771" y1="381" x2="805" y2="402"/>
+      <line x1="705" y1="406" x2="705" y2="448"/>
+      <line x1="639" y1="381" x2="605" y2="402"/>
+      <line x1="629" y1="330" x2="587" y2="330"/>
+      <line x1="639" y1="279" x2="605" y2="258"/>
+    </g>
+
+    <!-- Ballflugbahn: prallt auf Speichenflanke, starker Schneideffekt -->
+    <path d="M 858,205 Q 810,235 782,262" fill="none" stroke="#E53935" stroke-width="3" stroke-dasharray="7,5" marker-end="url(#pfeil)"/>
+    <path d="M 778,272 Q 760,330 770,400" fill="none" stroke="#E53935" stroke-width="3" stroke-dasharray="7,5" marker-end="url(#pfeil)"/>
+    <circle cx="858" cy="205" r="9" fill="#b71c1c"/>
+
+    <text x="705" y="72" text-anchor="middle" font-size="17" font-weight="bold" fill="#222">Variante 3: Lange Speichen</text>
+    <text x="705" y="94" text-anchor="middle" font-size="13" fill="#555">Ganze Kante kollidiert: Ball gleitet an der Flanke entlang</text>
+    <text x="705" y="112" text-anchor="middle" font-size="13" fill="#555">(starker Schneideffekt, mehr Chaos – eher Pachinko)</text>
+    <text x="705" y="548" text-anchor="middle" font-size="13" fill="#E53935">gestrichelte Linie = Ballflugbahn</text>
+  </g>
+
+  <!-- Legende -->
+  <g font-size="13" fill="#444">
+    <circle cx="30" cy="522" r="5" fill="#22262f"/>
+    <text x="42" y="526">Steg-Kranz am Außenrand (dreht mit)</text>
+    <rect x="300" y="516" width="14" height="12" fill="#E53935"/>
+    <text x="322" y="526">neue Innen-Stege (drehen mit dem Rad)</text>
+  </g>
+</svg>
