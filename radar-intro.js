@@ -102,6 +102,7 @@ function startRadarIntro(map, opts)
             const fade = (el) => {
                 if (!el) return;
                 el.classList.add('fadeout');
+                el.style.opacity = '0';
                 setTimeout(() => el.remove(), 800);
             };
             fade(canvas);
