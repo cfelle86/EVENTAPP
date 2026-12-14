@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         header('Location: scan.php');
         exit;
-    } elseif ($action === 'lookup' && count($parts) === 3 && in_array($parts[0], ['MFR-PAY', 'MFR-RIDE', 'MFR-FREE', 'MFR-TICKET', 'MFR-OUT'], true)) {
+    } elseif ($action === 'lookup' && count($parts) === 3 && in_array($parts[0], ['MFR-PAY', 'MFR-RIDE', 'MFR-FREE', 'MFR-TICKET', 'MFR-OUT', 'MFR-GIFT', 'MFR-GOLD'], true)) {
         if ($parts[0] === 'MFR-PAY') {
             $st = db()->prepare('SELECT * FROM users WHERE id = ?');
             $st->execute([(int)$parts[1]]);
@@ -61,6 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             set_flash('Guthaben reicht nicht aus (' . money((float)$target['guthaben']) . ').', 'error');
         } else {
             $neu = adjust_balance($uid, -$betrag, 'bar_zahlung', 'Theken-Zahlung (QR-Scan durch Kasse)');
+            bonus_umsatz($uid, $betrag);
             set_flash('✅ ' . money($betrag) . ' abgebucht für ' . $target['vorname'] . '. Neues Guthaben: ' . money($neu));
         }
         header('Location: scan.php');
@@ -128,6 +129,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             db()->prepare("UPDATE geburtstag_pakete SET status = 'eingeloest' WHERE id = ?")->execute([$pid]);
             db()->prepare("UPDATE geburtstag_gaeste SET status = 'eingeloest' WHERE paket_id = ? AND status = 'angenommen'")->execute([$pid]);
             if ($anwesend >= $S['checkin_min']) {
+                if ((int)$pk['event_id'] > 0) {
+                    bonus_checkin((int)$pk['user_id'], (int)$pk['event_id']);
+                    foreach ($gaeste as $g) {
+                        if ($g['status'] === 'angenommen') bonus_checkin((int)$g['user_id'], (int)$pk['event_id']);
+                    }
+                }
                 $geschenkTxt = $S['geschenk_aktiv'] ? ' Geschenk aushändigen: ' . $S['geschenk'] : '';
                 set_flash('✅ Paket von ' . $pk['kind_vorname'] . ' eingecheckt: ' . $anwesend . ' Freunde anwesend (Mindestzahl ' . $S['checkin_min'] . ') – Gruppe ist KOSTENLOS drin.' . $geschenkTxt);
                 notify((int)$pk['user_id'], 'geburtstag', '🎉 Eingecheckt! Ihr seid komplett kostenlos drin.' . ($S['geschenk_aktiv'] ? ' Geschenk: ' . $S['geschenk'] : ''));
@@ -179,6 +186,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             db()->prepare("UPDATE tickets SET status = 'eingeloest', checkin_am = ? WHERE id = ?")->execute([date('Y-m-d H:i:s'), $tid]);
+            bonus_checkin((int)$tk['user_id'], $tk['typ_event_id'] !== null ? (int)$tk['typ_event_id'] : 0);
             set_flash('✅ Ticket "' . ($tk['typ_name'] ?? 'Ticket') . '" von ' . ($user ? $user['vorname'] : 'Nutzer #' . $tk['user_id']) . ' eingelöst. Eintritt gewähren.' . $hinweis);
         }
         header('Location: scan.php');
@@ -193,6 +201,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             set_flash('Unbekannter Ausgangs-QR-Code.', 'error');
         }
+    } elseif ($action === 'lookup' && count($parts) === 3 && $parts[0] === 'MFR-GOLD') {
+        $st = db()->prepare('SELECT * FROM users WHERE id = ?');
+        $st->execute([(int)$parts[1]]);
+        $goldUser = $st->fetch();
+        if ($goldUser && hash_equals((string)$goldUser['qr_token'], $parts[2]) && gold_aktiv($goldUser)) {
+            $lookup = ['type' => 'gold', 'user' => $goldUser];
+            $lookupType = 'gold';
+        } else {
+            set_flash('Kein aktiver Gold-Status (Code unbekannt oder abgelaufen).', 'error');
+        }
+    } elseif ($action === 'lookup' && count($parts) === 3 && $parts[0] === 'MFR-GIFT') {
+        $st = db()->prepare('SELECT g.*, u.vorname, u.username FROM bonus_geschenke g JOIN users u ON u.id = g.user_id WHERE g.id = ? AND g.status IN (\'bereit\',\'geoeffnet\')');
+        $st->execute([(int)$parts[1]]);
+        $gift = $st->fetch();
+        if ($gift && hash_equals((string)$gift['qr_token'], $parts[2])) {
+            $lookup = ['type' => 'gift', 'gift' => $gift];
+            $lookupType = 'gift';
+        } else {
+            set_flash('Unbekannter oder bereits eingelöster Geschenk-QR-Code.', 'error');
+        }
+    } elseif ($action === 'einloesen_geschenk') {
+        $st = db()->prepare("SELECT * FROM bonus_geschenke WHERE id = ? AND status = 'geoeffnet'");
+        $st->execute([(int)$_POST['gift_id']]);
+        $gift = $st->fetch();
+        if ($gift) {
+            db()->prepare("UPDATE bonus_geschenke SET status = 'eingeloest' WHERE id = ?")->execute([(int)$gift['id']]);
+            $gUser = fetch_user((int)$gift['user_id']);
+            set_flash('🎁 Geschenk "' . $gift['titel'] . '" von ' . ($gUser ? $gUser['vorname'] : 'Nutzer #' . $gift['user_id']) . ' eingelöst – Gegenstand/Wert ausgeben.');
+        } else {
+            set_flash('Geschenk nicht gefunden oder schon eingelöst.', 'error');
+        }
+        header('Location: scan.php');
+        exit;
     } elseif ($action === 'checkout') {
         $uid = (int)$_POST['user_id'];
         if (checkout_erfassen($uid)) {
@@ -303,6 +344,26 @@ include __DIR__ . '/../header.php';
             <input type="hidden" name="action" value="einloesen_ticket">
             <input type="hidden" name="ticket_id" value="<?= (int)$lookup['ticket']['id'] ?>">
             <button class="btn ok" type="submit">✅ Ticket bestätigen (Eintritt gewähren)</button>
+        </form>
+    </div>
+<?php elseif ($lookupType === 'gold' && $lookup): ?>
+    <div class="card" style="max-width:560px">
+        <h2>👑 Gold-Mitglied</h2>
+        <p><strong><?= h(gender_age($lookup['user'])) ?> <?= h($lookup['user']['vorname'] . ' ' . $lookup['user']['nachname']) ?></strong>
+            (<?= h($lookup['user']['username']) ?>)</p>
+        <p class="muted">Gold-Card gültig noch <strong><?= gold_tage_rest($lookup['user']) ?> Tage</strong> (bis <?= h(date('d.m.Y', strtotime((string)$lookup['user']['gold_bis']))) ?>).</p>
+        <p class="ok">✅ Freier Einlass gewähren.</p>
+    </div>
+<?php elseif ($lookupType === 'gift' && $lookup): ?>
+    <div class="card" style="max-width:560px">
+        <h2>🎁 Bonus-Geschenk einlösen</h2>
+        <p><strong><?= h($lookup['gift']['titel']) ?></strong> für <?= h($lookup['gift']['vorname']) ?> (<?= h($lookup['gift']['username']) ?>)</p>
+        <p class="muted">Wert: <?= $lookup['gift']['wert_typ'] === 'guthaben' ? money((float)$lookup['gift']['wert']) . ' (Guthaben wurde bereits gutgeschrieben)' : 'Sachwert/Prämie' ?>
+            <?= $lookup['gift']['geoeffnet_am'] ? '· geöffnet am ' . h($lookup['gift']['geoeffnet_am']) : '' ?></p>
+        <form method="post" action="scan.php">
+            <input type="hidden" name="action" value="einloesen_geschenk">
+            <input type="hidden" name="gift_id" value="<?= (int)$lookup['gift']['id'] ?>">
+            <button class="btn ok" type="submit">✅ Geschenk ausgeben (einlösen)</button>
         </form>
     </div>
 <?php elseif ($lookupType === 'ausgang' && $lookup): ?>

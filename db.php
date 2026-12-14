@@ -49,6 +49,9 @@ function ensure_columns(PDO $pdo): void
         ['aktionen', 'ausspiel_prozent', DB_DRIVER === 'mysql' ? 'INT NOT NULL DEFAULT 100' : 'INTEGER NOT NULL DEFAULT 100'],
         ['aktionen', 'wiederholungen', DB_DRIVER === 'mysql' ? 'INT NOT NULL DEFAULT 20' : 'INTEGER NOT NULL DEFAULT 20'],
         ['users', 'taxi_5050', DB_DRIVER === 'mysql' ? 'INT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
+        ['users', 'gold_bis', DB_DRIVER === 'mysql' ? 'DATETIME DEFAULT NULL' : 'TEXT DEFAULT NULL'],
+        ['users', 'invite_code', DB_DRIVER === 'mysql' ? 'VARCHAR(64) DEFAULT NULL' : 'TEXT DEFAULT NULL'],
+        ['users', 'eingeladen_von', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
     ];
     foreach ($spalten as [$tabelle, $spalte, $ddl]) {
         if (DB_DRIVER === 'mysql') {
@@ -401,6 +404,26 @@ function sqlite_schema(): array
             erstattet_5050 INTEGER NOT NULL DEFAULT 0,
             erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
         )",
+        "CREATE TABLE IF NOT EXISTS bonus_punkte (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            punkte INTEGER NOT NULL DEFAULT 0,
+            art TEXT NOT NULL DEFAULT 'manuell',
+            info TEXT DEFAULT NULL,
+            erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )",
+        "CREATE TABLE IF NOT EXISTS bonus_geschenke (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            titel TEXT NOT NULL,
+            wert_typ TEXT NOT NULL DEFAULT 'sonstiges',
+            wert REAL NOT NULL DEFAULT 0,
+            qr_token TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'bereit',
+            info TEXT DEFAULT NULL,
+            erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+            geoeffnet_am TEXT DEFAULT NULL
+        )",
     ];
 }
 
@@ -693,6 +716,26 @@ function mysql_schema(): array
             berechtigt_5050 INT NOT NULL DEFAULT 0,
             erstattet_5050 INT NOT NULL DEFAULT 0,
             erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS bonus_punkte (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            punkte INT NOT NULL DEFAULT 0,
+            art VARCHAR(32) NOT NULL DEFAULT 'manuell',
+            info VARCHAR(255) DEFAULT NULL,
+            erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS bonus_geschenke (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            titel VARCHAR(255) NOT NULL,
+            wert_typ VARCHAR(16) NOT NULL DEFAULT 'sonstiges',
+            wert DOUBLE NOT NULL DEFAULT 0,
+            qr_token VARCHAR(64) NOT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'bereit',
+            info VARCHAR(255) DEFAULT NULL,
+            erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            geoeffnet_am DATETIME DEFAULT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     ];
 }

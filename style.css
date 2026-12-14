@@ -844,3 +844,164 @@ label.fld { display: block; font-size: .8rem; color: var(--muted); margin-bottom
     margin-left: 6px;
     color: var(--text);
 }
+
+/* ===== Bonus-System & Gold-Modus ===== */
+
+.punkte-chip {
+    border: 1px solid rgba(255, 215, 0, .45);
+    background: linear-gradient(135deg, rgba(255, 215, 0, .18), rgba(255, 215, 0, .05));
+    color: #ffd94d;
+    font-weight: 700;
+}
+
+.gold-chip {
+    border: 1px solid rgba(255, 215, 0, .55);
+    background: linear-gradient(135deg, #ffd700, #b8860b);
+    color: #1a1400;
+    font-weight: 700;
+}
+
+body.gold-modus {
+    --accent: #ffd700;
+    --accent2: #ffb300;
+    --corridor: #ffe066;
+}
+
+body.gold-modus a { color: #ffd700; }
+
+body.gold-modus .card {
+    border: 1px solid rgba(255, 215, 0, .38);
+    box-shadow: 0 0 22px rgba(255, 200, 0, .10), inset 0 0 0 1px rgba(255, 215, 0, .06);
+}
+
+body.gold-modus .btn {
+    background: linear-gradient(135deg, #ffd700, #c8930a);
+    color: #1a1400;
+}
+
+body.gold-modus .btn.ghost {
+    background: transparent;
+    color: #ffd700;
+    border-color: rgba(255, 215, 0, .5);
+}
+
+body.gold-modus .topbar {
+    background: linear-gradient(180deg, rgba(60, 44, 0, .55), rgba(23, 20, 8, .35));
+    border-bottom: 1px solid rgba(255, 215, 0, .35);
+}
+
+.gold-card {
+    border: 1px solid rgba(255, 215, 0, .55) !important;
+    background: linear-gradient(160deg, rgba(255, 215, 0, .12), rgba(255, 215, 0, .03)), var(--panel);
+}
+
+.gold-krone {
+    font-size: 40px;
+    animation: gold-schimmer 2.4s ease-in-out infinite;
+}
+
+@keyframes gold-schimmer {
+    0%, 100% { filter: drop-shadow(0 0 4px rgba(255, 215, 0, .5)); }
+    50% { filter: drop-shadow(0 0 14px rgba(255, 215, 0, .95)); }
+}
+
+.punkte-riesig {
+    font-size: 52px;
+    font-weight: 800;
+    color: #ffd94d;
+    line-height: 1.1;
+    text-shadow: 0 0 18px rgba(255, 200, 0, .35);
+}
+
+.bonus-fortschritt {
+    height: 12px;
+    border-radius: 8px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    margin: 10px auto 4px;
+    max-width: 420px;
+}
+
+.bonus-fortschritt-fuellung {
+    height: 100%;
+    background: linear-gradient(90deg, #ffb300, #ffd700);
+    transition: width .6s ease;
+}
+
+.invite-box {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 10px 0;
+}
+
+.invite-box code {
+    background: var(--panel2);
+    border: 1px dashed rgba(255, 215, 0, .5);
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 18px;
+    letter-spacing: 1px;
+    color: #ffd94d;
+}
+
+.punktuell-pos { color: var(--ok); font-weight: 700; }
+.punktuell-neg { color: var(--error); font-weight: 700; }
+
+.bonus-ich td { background: rgba(255, 215, 0, .08); }
+
+/* Geschenk-Box Popup */
+
+.geschenk-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 5, 10, .8);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.geschenk-overlay.sichtbar {
+    display: flex;
+}
+
+.geschenk-karte {
+    background: linear-gradient(160deg, rgba(255, 215, 0, .14), rgba(255, 215, 0, .04)), var(--panel);
+    border: 1px solid rgba(255, 215, 0, .55);
+    border-radius: var(--radius);
+    padding: 26px 30px;
+    max-width: 420px;
+    margin: 16px;
+    text-align: center;
+    animation: geschenk-pop .45s cubic-bezier(.2, 1.4, .4, 1);
+}
+
+@keyframes geschenk-pop {
+    0% { transform: scale(.5) rotate(-6deg); opacity: 0; }
+    70% { transform: scale(1.06) rotate(1deg); }
+    100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+.geschenk-emoji {
+    font-size: 64px;
+    animation: geschenk-wackel 1.6s ease-in-out infinite;
+}
+
+@keyframes geschenk-wackel {
+    0%, 100% { transform: rotate(-5deg) scale(1); }
+    50% { transform: rotate(6deg) scale(1.08); }
+}
+
+.geschenk-btn {
+    font-size: 18px;
+    padding: 12px 26px;
+    background: linear-gradient(135deg, #ffd700, #c8930a);
+    color: #1a1400;
+}
+
+.geschenk-karte-box {
+    border: 1px solid rgba(255, 215, 0, .5);
+}

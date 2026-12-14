@@ -7,6 +7,10 @@ $u = current_user();
 $loc = event_location();
 $events = db()->query('SELECT * FROM events ORDER BY datum ASC LIMIT 6')->fetchAll();
 $notifs = [];
+$Sbonus = bonus_settings();
+$bonusPts = 0;
+$bonusPlatz = 0;
+$geschenk = null;
 if ($u) {
     $st = db()->prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 12');
     $st->execute([(int)$u['id']]);
@@ -30,6 +34,10 @@ include __DIR__ . '/header.php';
     $boerseAktiv = (int)db()->query('SELECT COUNT(*) AS c FROM boerse_drinks WHERE aktiv = 1')->fetch()['c'];
     $Sgeb = geburtstag_settings();
     $bdayHeute = $Sgeb['aktiv'] && hat_geburtstag_heute($u) && !geburtstag_paket_offen((int)$u['id']) && empty($_COOKIE['bday_dismissed']);
+    $Sbonus = bonus_settings();
+    $bonusPts = bonus_stand((int)$u['id']);
+    $bonusPlatz = $Sbonus['aktiv'] ? bonus_platz((int)$u['id']) : 0;
+    $geschenk = $Sbonus['aktiv'] ? bonus_geschenk_offen((int)$u['id']) : null;
 ?>
 <?php if ($aktion): ?>
     <div class="card aktion-tile center">
@@ -70,6 +78,14 @@ include __DIR__ . '/header.php';
 <?php endif; ?>
 <?php endif; ?>
 
+<?php if ($u && $Sbonus['aktiv']): ?>
+    <div class="card aktion-tile center<?= gold_aktiv($u) ? ' gold-card' : '' ?>">
+        <h2>⭐ Bonus-Club<?= gold_aktiv($u) ? ' 👑' : '' ?>: <?= $bonusPts ?> Punkte<?= $bonusPlatz ? ' · Platz ' . $bonusPlatz : '' ?></h2>
+        <p class="muted">Sammle Punkte für Besuche, Bar-Umsatz, Partytaxi, Gewinnspiele und eingeladene Freunde – die Besten bekommen Geschenke und die Gold-Card (1 Monat gratis Einlass).</p>
+        <a class="btn" href="bonus.php">Zum Bonus-Club</a>
+    </div>
+<?php endif; ?>
+
 <?php if ($bdayHeute): ?>
     <div class="bday-overlay" id="bday-overlay">
         <div class="bday-karte center">
@@ -89,6 +105,30 @@ include __DIR__ . '/header.php';
         if (x) x.onclick = function () {
             document.getElementById('bday-overlay').remove();
             document.cookie = 'bday_dismissed=1; path=/; max-age=86400';
+        };
+    })();
+    </script>
+<?php endif; ?>
+
+<?php if ($geschenk && empty($_COOKIE['geschenk_dismissed'])): ?>
+    <div class="geschenk-overlay sichtbar" id="geschenk-overlay">
+        <div class="geschenk-karte center">
+            <div class="geschenk-emoji">🎁</div>
+            <h2>Eine Überraschung für dich!</h2>
+            <p>Du hast ein Geschenk verdient – öffne die Kiste!</p>
+            <form method="post" action="bonus.php">
+                <input type="hidden" name="action" value="oeffnen">
+                <button class="btn" type="submit">🎁 Öffnen</button>
+            </form>
+            <button class="btn ghost" id="geschenk-spater" type="button">Später</button>
+        </div>
+    </div>
+    <script>
+    (function () {
+        var x = document.getElementById('geschenk-spater');
+        if (x) x.onclick = function () {
+            document.getElementById('geschenk-overlay').classList.remove('sichtbar');
+            document.cookie = 'geschenk_dismissed=1; path=/; max-age=86400';
         };
     })();
     </script>

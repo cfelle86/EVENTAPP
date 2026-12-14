@@ -14,7 +14,10 @@ $navItems = [
     'radar' => ['radar.php', '🗺️ Mitfahr-Radar'],
     'qr' => ['qr.php', '💳 Bezahlen'],
     'guthaben' => ['guthaben.php', '💰 Guthaben'],
+    'bonus' => ['bonus.php', '⭐ Bonus'],
 ];
+$goldModus = gold_aktiv($u);
+$bonusPunkte = $u ? bonus_stand((int)$u['id']) : 0;
 ?>
 <!DOCTYPE html>
 <html lang="de">
@@ -26,12 +29,16 @@ $navItems = [
 <link rel="stylesheet" href="<?= $base ?>style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
-<body>
+<body class="<?= $goldModus ? 'gold-modus' : '' ?>">
 <header class="topbar">
     <a class="logo" href="<?= $base ?>index.php">🎉 <?= h(APP_NAME) ?></a>
     <div class="loginbox">
         <?php if ($u): ?>
-            <span class="whoami" title="<?= h($u['username']) ?>"><?= h(gender_age($u)) ?> · <?= h($u['vorname']) ?> · <strong><?= money((float)$u['guthaben']) ?></strong></span>
+            <span class="whoami" title="<?= h($u['username']) ?>"><?= $goldModus ? '👑 ' : '' ?><?= h(gender_age($u)) ?> · <?= h($u['vorname']) ?> · <strong><?= money((float)$u['guthaben']) ?></strong></span>
+            <a class="btn small punkte-chip<?= $goldModus ? ' gold' : '' ?>" href="<?= $base ?>bonus.php" title="Deine Bonus-Punkte">⭐ <?= $bonusPunkte ?></a>
+            <?php if ($goldModus): ?>
+                <a class="btn small gold-chip" href="<?= $base ?>bonus.php">👑 noch <?= gold_tage_rest($u) ?> Tage</a>
+            <?php endif; ?>
             <?php if ((int)$u['is_admin']): ?>
                 <a class="btn small ghost" href="<?= $base ?>admin/index.php">⚙️ Admin</a>
             <?php endif; ?>

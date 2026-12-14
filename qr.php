@@ -24,6 +24,13 @@ foreach (tickets_meine((int)$u['id']) as $t) {
 }
 $ticketCode = $ticket ? 'MFR-TICKET:' . $ticket['id'] . ':' . $ticket['qr_token'] : null;
 $ausgangCode = schranke_aktiv() ? 'MFR-OUT:' . $u['id'] . ':' . $u['qr_token'] : null;
+$goldCode = gold_aktiv($u) ? 'MFR-GOLD:' . $u['id'] . ':' . $u['qr_token'] : null;
+$giftCodes = [];
+foreach (bonus_geschenke_fuer((int)$u['id'], 10) as $g) {
+    if ($g['status'] === 'geoeffnet') {
+        $giftCodes[] = ['id' => (int)$g['id'], 'titel' => $g['titel'], 'code' => 'MFR-GIFT:' . $g['id'] . ':' . $g['qr_token']];
+    }
+}
 
 include __DIR__ . '/header.php';
 ?>
@@ -85,6 +92,28 @@ include __DIR__ . '/header.php';
     </div>
 <?php endif; ?>
 
+<?php if ($goldCode): ?>
+    <div class="card center gold-card" style="max-width:520px;margin:18px auto 0">
+        <h2>👑 Gold-Card</h2>
+        <p class="muted">Noch <strong><?= gold_tage_rest($u) ?> Tage</strong> freier Einlass – zeig diesen Code am Eingang.</p>
+        <div class="qrbox">
+            <div class="qr-code" id="goldqr"></div>
+            <div class="label">Gold-QR</div>
+        </div>
+    </div>
+<?php endif; ?>
+
+<?php foreach ($giftCodes as $gc): ?>
+    <div class="card center" style="max-width:520px;margin:18px auto 0">
+        <h2>🎁 Geschenk: <?= h($gc['titel']) ?></h2>
+        <p class="muted">An der Theken-Kasse einlösen lassen.</p>
+        <div class="qrbox">
+            <div class="qr-code" id="giftqr<?= $gc['id'] ?>"></div>
+            <div class="label">Geschenk-QR</div>
+        </div>
+    </div>
+<?php endforeach; ?>
+
 <?php if ($ausgangCode): ?>
     <div class="card center" style="max-width:520px;margin:18px auto 0">
         <h2>🚪 Ausgang / Check-out</h2>
@@ -117,6 +146,12 @@ new QRCode(document.getElementById('ticketqr'), { text: <?= json_encode($ticketC
 <?php if ($ausgangCode): ?>
 new QRCode(document.getElementById('ausgangqr'), { text: <?= json_encode($ausgangCode) ?>, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
 <?php endif; ?>
+<?php if ($goldCode): ?>
+new QRCode(document.getElementById('goldqr'), { text: <?= json_encode($goldCode) ?>, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+<?php endif; ?>
+<?php foreach ($giftCodes as $gc): ?>
+new QRCode(document.getElementById('giftqr<?= $gc['id'] ?>'), { text: <?= json_encode($gc['code']) ?>, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+<?php endforeach; ?>
 </script>
 
 <?php include __DIR__ . '/footer.php'; ?>

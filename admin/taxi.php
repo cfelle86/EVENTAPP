@@ -56,6 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         foreach ($buchungen as $b) {
             db()->prepare("UPDATE taxi_buchungen SET status = 'abgerechnet' WHERE id = ?")->execute([(int)$b['id']]);
             $summe += (float)$b['preis'];
+            bonus_taxi((int)$b['user_id'], $tid);
         }
         db()->prepare("UPDATE taxi_touren SET status = 'abgerechnet' WHERE id = ?")->execute([$tid]);
         set_flash('Tour #' . $tid . ' abgerechnet – Taxiunternehmen bekommt ' . money($summe) . ' von der Club-Kasse.');

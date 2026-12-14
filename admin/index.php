@@ -35,6 +35,7 @@ include __DIR__ . '/../header.php';
         ['🚕', 'Partytaxi & 50/50', 'Korridore, Touren, Abrechnung & Erstattung', 'taxi.php'],
         ['🚧', 'Personenschranke & Störungen', 'Ausgangs-Scans, Noch-im-Haus & Hotspots', 'schranke.php'],
         ['🎂', 'Geburtstags-Paket', 'Popup, Freunde einladen & Gruppen-Check-in', 'geburtstag.php'],
+        ['⭐', 'Bonus-System', 'Punkte, Rangliste, Geschenke & Gold-Card', 'bonus.php'],
         ['🚫', 'Sperren', 'Störenfriede identifizieren & sperren', 'sperren.php'],
         ['📒', 'Transaktionen', 'Alle Kontobewegungen', 'transactions.php'],
     ] as $item): ?>

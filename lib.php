@@ -314,6 +314,9 @@ function gewinn_erstellen(int $userId, array $a, ?int $teilnahmeId, string $art,
     if ($art === 'guthaben' && $betrag > 0) {
         adjust_balance($userId, $betrag, 'gewinnspiel', 'Gewinn: ' . $a['titel']);
     }
+    if ($teilnahmeId !== null) {
+        bonus_aktion($userId, (int)$a['id']);
+    }
     $st = db()->prepare('SELECT * FROM gewinne WHERE id = ?');
     $st->execute([$gid]);
     return $st->fetch() ?: [];
@@ -1023,4 +1026,293 @@ function taxi_5050_erstattung(int $buchungId, array $S = null): array
     db()->prepare('UPDATE taxi_buchungen SET erstattet_5050 = 1 WHERE id = ?')->execute([$buchungId]);
     adjust_balance((int)$b['user_id'], $rueck, 'taxi_5050', '50/50-Taxi-Erstattung (Landkreis)');
     return ['ok' => true, 'msg' => '50 % (' . money($rueck) . ') auf das Konto erstattet.'];
+}
+
+function bonus_settings(): array
+{
+    return [
+        'aktiv' => boerse_setting('bonus_aktiv', '1') === '1',
+        'p_besuch' => (int)boerse_setting('bonus_p_besuch', 10),
+        'p_euro' => (int)boerse_setting('bonus_p_euro', 1),
+        'p_taxi' => (int)boerse_setting('bonus_p_taxi', 15),
+        'p_einladung' => (int)boerse_setting('bonus_p_einladung', 25),
+        'p_aktion' => (int)boerse_setting('bonus_p_aktion', 5),
+        'p_streak' => (int)boerse_setting('bonus_p_streak', 20),
+        'streak_laenge' => max(2, (int)boerse_setting('bonus_streak_laenge', 3)),
+        'startbonus' => (int)boerse_setting('bonus_startbonus', 0),
+        'umsatz_limit' => (int)boerse_setting('bonus_umsatz_limit', 0),
+        'verfall_monate' => (int)boerse_setting('bonus_verfall_monate', 12),
+        'geschenk_schwelle' => (int)boerse_setting('bonus_geschenk_schwelle', 0),
+        'geschenk_titel' => boerse_setting('bonus_geschenk_titel', 'Überraschungs-Geschenk'),
+        'geschenk_typ' => boerse_setting('bonus_geschenk_typ', 'guthaben'),
+        'geschenk_wert' => (float)boerse_setting('bonus_geschenk_wert', 3),
+        'gold_tage' => max(1, (int)boerse_setting('bonus_gold_tage', 30)),
+    ];
+}
+
+function bonus_verfall_grenze(?array $S = null): ?string
+{
+    $S = $S ?: bonus_settings();
+    if ($S['verfall_monate'] <= 0) return null;
+    return date('Y-m-d H:i:s', strtotime('-' . $S['verfall_monate'] . ' months'));
+}
+
+function bonus_stand(int $userId, ?array $S = null): int
+{
+    $S = $S ?: bonus_settings();
+    $sql = 'SELECT COALESCE(SUM(punkte), 0) AS p FROM bonus_punkte WHERE user_id = ?';
+    $args = [$userId];
+    if ($grenze = bonus_verfall_grenze($S)) {
+        $sql .= ' AND erstellt_am >= ?';
+        $args[] = $grenze;
+    }
+    $st = db()->prepare($sql);
+    $st->execute($args);
+    return (int)$st->fetch()['p'];
+}
+
+function bonus_punkte_vergeben(int $userId, int $punkte, string $art, string $info = ''): void
+{
+    if ($punkte <= 0) return;
+    db()->prepare('INSERT INTO bonus_punkte (user_id, punkte, art, info) VALUES (?, ?, ?, ?)')
+        ->execute([$userId, $punkte, $art, $info !== '' ? $info : null]);
+}
+
+function bonus_zaehler(int $userId, ?string $grenze): array
+{
+    $sql = 'SELECT art, COUNT(*) AS n, COALESCE(SUM(punkte), 0) AS p FROM bonus_punkte WHERE user_id = ?';
+    $args = [$userId];
+    if ($grenze) {
+        $sql .= ' AND erstellt_am >= ?';
+        $args[] = $grenze;
+    }
+    $sql .= ' GROUP BY art';
+    $st = db()->prepare($sql);
+    $st->execute($args);
+    $out = [];
+    foreach ($st->fetchAll() as $r) {
+        $out[$r['art']] = ['n' => (int)$r['n'], 'p' => (int)$r['p']];
+    }
+    return $out;
+}
+
+function bonus_info_text(string $art, ?string $info): string
+{
+    $prefix = $info !== null ? substr((string)$info, 0, 6) : '';
+    if ($prefix === 'event:') {
+        $eid = (int)substr((string)$info, 6);
+        $st = db()->prepare('SELECT titel FROM events WHERE id = ?');
+        $st->execute([$eid]);
+        $t = $st->fetch();
+        return 'Besuch: ' . ($t ? $t['titel'] : 'Event #' . $eid);
+    }
+    if ($prefix === 'tour:') return 'Partytaxi-Tour #' . (int)substr((string)$info, 5);
+    if ($prefix === 'user:') return 'Freund eingeladen (Nutzer #' . (int)substr((string)$info, 5) . ')';
+    if ($prefix === 'aktion:') {
+        $aid = (int)substr((string)$info, 7);
+        $st = db()->prepare('SELECT titel FROM aktionen WHERE id = ?');
+        $st->execute([$aid]);
+        $t = $st->fetch();
+        return 'Gewinnspiel: ' . ($t ? $t['titel'] : '#' . $aid);
+    }
+    switch ($art) {
+        case 'umsatz': return 'Umsatz an der Bar';
+        case 'start': return 'Startbonus';
+        case 'manuell': return $info !== null && $info !== '' ? (string)$info : 'Manuelle Anpassung';
+        default: return $info !== null && $info !== '' ? (string)$info : $art;
+    }
+}
+
+function bonus_checkin(int $userId, int $eventId): void
+{
+    $S = bonus_settings();
+    if (!$S['aktiv']) return;
+    $infoEvent = 'event:' . $eventId;
+    $st = db()->prepare("SELECT COUNT(*) AS c FROM bonus_punkte WHERE user_id = ? AND art = 'besuch' AND info = ?");
+    $st->execute([$userId, $infoEvent]);
+    if ((int)$st->fetch()['c'] > 0) return;
+
+    bonus_punkte_vergeben($userId, $S['p_besuch'], 'besuch', $infoEvent);
+    if ($S['p_besuch'] > 0) {
+        notify($userId, 'bonus', '⭐ +' . $S['p_besuch'] . ' Punkte für deinen Event-Besuch!', 'bonus.php');
+    }
+
+    if ($S['p_streak'] > 0) {
+        $st = db()->prepare("SELECT info FROM bonus_punkte WHERE user_id = ? AND art = 'besuch'");
+        $st->execute([$userId]);
+        $besucht = [];
+        foreach ($st->fetchAll() as $r) {
+            $besucht[(int)substr((string)$r['info'], 6)] = true;
+        }
+        $folge = 0;
+        $inStreak = false;
+        foreach (db()->query('SELECT id FROM events ORDER BY datum ASC, id ASC')->fetchAll() as $e) {
+            $eid = (int)$e['id'];
+            if ($eid === $eventId) {
+                $folge++;
+                $inStreak = true;
+                break;
+            }
+            if (isset($besucht[$eid])) {
+                $folge++;
+            } else {
+                $folge = 0;
+            }
+        }
+        if ($inStreak && $folge > 0 && $folge % $S['streak_laenge'] === 0) {
+            bonus_punkte_vergeben($userId, $S['p_streak'], 'streak', $infoEvent);
+            notify($userId, 'bonus', '🔥 ' . $folge . ' Events in Folge! +' . $S['p_streak'] . ' Bonus-Punkte.', 'bonus.php');
+        }
+    }
+    bonus_geschenk_pruefen($userId, $S);
+}
+
+function bonus_umsatz(int $userId, float $betrag): void
+{
+    $S = bonus_settings();
+    if (!$S['aktiv'] || $S['p_euro'] <= 0 || $betrag <= 0) return;
+    $punkte = (int)floor($betrag * $S['p_euro']);
+    if ($punkte <= 0) return;
+    if ($S['umsatz_limit'] > 0) {
+        $st = db()->prepare("SELECT COALESCE(SUM(punkte), 0) AS p FROM bonus_punkte WHERE user_id = ? AND art = 'umsatz' AND erstellt_am >= ?");
+        $st->execute([$userId, date('Y-m-01 00:00:00')]);
+        $rest = $S['umsatz_limit'] - (int)$st->fetch()['p'];
+        if ($rest <= 0) return;
+        $punkte = min($punkte, $rest);
+    }
+    bonus_punkte_vergeben($userId, $punkte, 'umsatz', 'Bar-Umsatz ' . number_format($betrag, 2, ',', '.') . ' €');
+    bonus_geschenk_pruefen($userId, $S);
+}
+
+function bonus_taxi(int $userId, int $tourId): void
+{
+    $S = bonus_settings();
+    if (!$S['aktiv'] || $S['p_taxi'] <= 0) return;
+    $info = 'tour:' . $tourId;
+    $st = db()->prepare("SELECT COUNT(*) AS c FROM bonus_punkte WHERE user_id = ? AND art = 'taxi' AND info = ?");
+    $st->execute([$userId, $info]);
+    if ((int)$st->fetch()['c'] > 0) return;
+    bonus_punkte_vergeben($userId, $S['p_taxi'], 'taxi', $info);
+    bonus_geschenk_pruefen($userId, $S);
+}
+
+function bonus_aktion(int $userId, int $aktionId): void
+{
+    $S = bonus_settings();
+    if (!$S['aktiv'] || $S['p_aktion'] <= 0) return;
+    $info = 'aktion:' . $aktionId;
+    $st = db()->prepare("SELECT COUNT(*) AS c FROM bonus_punkte WHERE user_id = ? AND art = 'aktion' AND info = ?");
+    $st->execute([$userId, $info]);
+    if ((int)$st->fetch()['c'] > 0) return;
+    bonus_punkte_vergeben($userId, $S['p_aktion'], 'aktion', $info);
+    bonus_geschenk_pruefen($userId, $S);
+}
+
+function bonus_einladung(int $inviterId, int $newUserId): void
+{
+    $S = bonus_settings();
+    if (!$S['aktiv'] || $S['p_einladung'] <= 0) return;
+    bonus_punkte_vergeben($inviterId, $S['p_einladung'], 'einladung', 'user:' . $newUserId);
+    notify($inviterId, 'bonus', '⭐ Ein Freund hat sich mit deinem Einladungscode registriert – +' . $S['p_einladung'] . ' Punkte!', 'bonus.php');
+    bonus_geschenk_pruefen($inviterId, $S);
+}
+
+function bonus_geschenk_erstellen(int $userId, string $titel, string $typ, float $wert, string $info = ''): int
+{
+    db()->prepare('INSERT INTO bonus_geschenke (user_id, titel, wert_typ, wert, qr_token, info) VALUES (?, ?, ?, ?, ?, ?)')
+        ->execute([$userId, $titel, $typ === 'guthaben' ? 'guthaben' : 'sonstiges', max(0, $wert), new_qr_token(), $info !== '' ? $info : null]);
+    $id = (int)db()->lastInsertId();
+    notify($userId, 'bonus', '🎁 Du hast ein Geschenk: ' . $titel . ' – öffne es in der App!', 'bonus.php');
+    return $id;
+}
+
+function bonus_geschenk_pruefen(int $userId, ?array $S = null): void
+{
+    $S = $S ?: bonus_settings();
+    if (!$S['aktiv'] || $S['geschenk_schwelle'] <= 0) return;
+    $st = db()->prepare("SELECT COUNT(*) AS c FROM bonus_geschenke WHERE user_id = ? AND info = 'auto'");
+    $st->execute([$userId]);
+    if ((int)$st->fetch()['c'] > 0) return;
+    if (bonus_stand($userId, $S) < $S['geschenk_schwelle']) return;
+    $typ = $S['geschenk_typ'] === 'guthaben' ? 'guthaben' : 'sonstiges';
+    bonus_geschenk_erstellen($userId, $S['geschenk_titel'], $typ, $typ === 'guthaben' ? $S['geschenk_wert'] : 0.0, 'auto');
+}
+
+function bonus_geschenk_offen(int $userId): ?array
+{
+    $st = db()->prepare("SELECT * FROM bonus_geschenke WHERE user_id = ? AND status = 'bereit' ORDER BY id DESC LIMIT 1");
+    $st->execute([$userId]);
+    $r = $st->fetch();
+    return $r ?: null;
+}
+
+function bonus_geschenk_oeffnen(int $userId): array
+{
+    $g = bonus_geschenk_offen($userId);
+    if (!$g) return ['ok' => false, 'msg' => 'Kein Geschenk vorhanden.'];
+    db()->prepare("UPDATE bonus_geschenke SET status = 'geoeffnet', geoeffnet_am = ? WHERE id = ?")
+        ->execute([date('Y-m-d H:i:s'), (int)$g['id']]);
+    if ($g['wert_typ'] === 'guthaben' && (float)$g['wert'] > 0) {
+        adjust_balance($userId, (float)$g['wert'], 'bonus_geschenk', 'Geschenk: ' . $g['titel']);
+    }
+    return ['ok' => true, 'geschenk' => $g];
+}
+
+function bonus_geschenke_fuer(int $userId, int $limit = 20): array
+{
+    $st = db()->prepare('SELECT * FROM bonus_geschenke WHERE user_id = ? ORDER BY id DESC LIMIT ' . max(1, $limit));
+    $st->execute([$userId]);
+    return $st->fetchAll();
+}
+
+function bonus_rangliste(int $limit = 0, string $suche = ''): array
+{
+    $S = bonus_settings();
+    $grenze = bonus_verfall_grenze($S);
+    $sql = 'SELECT u.id, u.username, u.vorname, u.nachname, u.geschlecht, u.geburtsdatum, u.gold_bis,
+                   COALESCE(SUM(bp.punkte), 0) AS punkte
+            FROM users u
+            LEFT JOIN bonus_punkte bp ON bp.user_id = u.id' . ($grenze ? ' AND bp.erstellt_am >= ?' : '') . '
+            WHERE u.is_admin = 0' . ($suche !== '' ? ' AND (u.vorname LIKE ? OR u.nachname LIKE ? OR u.username LIKE ?)' : '') . '
+            GROUP BY u.id
+            HAVING punkte > 0
+            ORDER BY punkte DESC, u.vorname ASC' . ($limit > 0 ? ' LIMIT ' . (int)$limit : '');
+    $st = db()->prepare($sql);
+    $args = [];
+    if ($grenze) $args[] = $grenze;
+    if ($suche !== '') {
+        $like = '%' . $suche . '%';
+        $args[] = $like;
+        $args[] = $like;
+        $args[] = $like;
+    }
+    $st->execute($args);
+    return $st->fetchAll();
+}
+
+function bonus_platz(int $userId): int
+{
+    foreach (bonus_rangliste() as $i => $r) {
+        if ((int)$r['id'] === $userId) return $i + 1;
+    }
+    return 0;
+}
+
+function gold_aktiv(?array $u): bool
+{
+    return $u && !empty($u['gold_bis']) && strtotime((string)$u['gold_bis']) > time();
+}
+
+function gold_tage_rest(?array $u): int
+{
+    if (!gold_aktiv($u)) return 0;
+    return (int)ceil((strtotime((string)$u['gold_bis']) - time()) / 86400);
+}
+
+function bonus_invite_code(array $u): string
+{
+    if (!empty($u['invite_code'])) return (string)$u['invite_code'];
+    $code = 'MFR-' . strtoupper(substr(new_qr_token(), 0, 8));
+    db()->prepare('UPDATE users SET invite_code = ? WHERE id = ?')->execute([$code, (int)$u['id']]);
+    return $code;
 }

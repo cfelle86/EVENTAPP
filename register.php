@@ -36,6 +36,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, 0, ?, ?, ?)'
         )->execute([$username, $vorname, $nachname, $geburtsdatum, $plz, $ort, $strasse, $hausnummer, $handynummer, $geschlecht, $zahlungsart, isset($_POST['taxi_5050']) ? 1 : 0, password_hash($passwort, PASSWORD_DEFAULT), $lat, $lng, new_qr_token()]);
         $id = (int)db()->lastInsertId();
+        db()->prepare('UPDATE users SET invite_code = ? WHERE id = ?')->execute(['MFR-' . strtoupper(substr(new_qr_token(), 0, 8)), $id]);
+        $ref = trim((string)($_POST['ref'] ?? $_GET['ref'] ?? ''));
+        if ($ref !== '') {
+            $stRef = db()->prepare('SELECT id FROM users WHERE invite_code = ?');
+            $stRef->execute([$ref]);
+            if ($inviter = $stRef->fetch()) {
+                db()->prepare('UPDATE users SET eingeladen_von = ? WHERE id = ?')->execute([(int)$inviter['id'], $id]);
+                bonus_einladung((int)$inviter['id'], $id);
+            }
+        }
+        $Sbonus = bonus_settings();
+        if ($Sbonus['aktiv'] && $Sbonus['startbonus'] > 0) {
+            bonus_punkte_vergeben($id, $Sbonus['startbonus'], 'start', 'Startbonus');
+        }
         $_SESSION['user_id'] = $id;
         session_regenerate_id(true);
         set_flash('Konto erstellt! Dein Benutzername: ' . $username . ' (später änderbar). Die SMS-Verifizierung über seven.io folgt bald.');
@@ -52,6 +66,7 @@ include __DIR__ . '/header.php';
     <h2>Konto erstellen</h2>
     <p class="muted">Dein Benutzername wird automatisch aus Vorname + Geburtsdatum gebildet (z. B. <strong>Max150307</strong>) und ist später änderbar.</p>
     <form method="post" action="register.php">
+        <input type="hidden" name="ref" value="<?= h($_GET['ref'] ?? '') ?>">
         <div class="fldrow">
             <div><label class="fld">Vorname</label><input type="text" name="vorname" required value="<?= h($_POST['vorname'] ?? '') ?>"></div>
             <div><label class="fld">Nachname</label><input type="text" name="nachname" required value="<?= h($_POST['nachname'] ?? '') ?>"></div>
