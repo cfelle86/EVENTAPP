@@ -2494,7 +2494,7 @@ function rad_settings(): array
         'ball_groesse' => max(1, min(2, $ball)),
         'grav' => max(1.0, min(10.0, (float)boerse_setting('rad_grav', 4.2))),
         'start_widerstand' => max(0.2, min(3.0, (float)boerse_setting('rad_start_widerstand', 1.0))),
-        'elast' => max(0.05, min(0.95, (float)boerse_setting('rad_elast', 0.55))),
+        'elast' => max(0.2, min(2.0, (float)boerse_setting('rad_elast', 0.55))),
         'elast_fein' => max(-0.1, min(0.1, (float)boerse_setting('rad_elast_fein', 0.0))),
         'laufzeit' => max(0.5, min(3.0, (float)boerse_setting('rad_laufzeit', 1.0))),
         'empfindlichkeit' => max(0.5, min(2.5, (float)boerse_setting('rad_empfindlichkeit', 1.0))),

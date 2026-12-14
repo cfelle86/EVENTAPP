@@ -75,7 +75,7 @@
         if (window.RAD_TEST && window.RAD_ELAST_FEIN_LIVE) f = parseFloat(window.RAD_ELAST_FEIN_LIVE);
         if (isNaN(e)) e = 0.55;
         if (isNaN(f)) f = 0;
-        return Math.min(0.95, Math.max(0.05, e + f));
+        return Math.min(2, Math.max(0.2, e + f));
     }
 
     var cfg = { laufzeit: 1, sens: 1 };

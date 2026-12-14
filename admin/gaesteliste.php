@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         set_setting('rad_ball_groesse', (string)max(1, min(2, (float)($_POST['ball_groesse'] ?? 1.8))));
         set_setting('rad_grav', (string)max(1, min(10, (float)($_POST['grav'] ?? 4.2))));
         set_setting('rad_start_widerstand', (string)max(0.2, min(3, (float)($_POST['start_widerstand'] ?? 1))));
-        set_setting('rad_elast', (string)max(0.05, min(0.95, (float)($_POST['elast'] ?? 0.55))));
+        set_setting('rad_elast', (string)max(0.2, min(2.0, (float)($_POST['elast'] ?? 0.55))));
         set_setting('rad_elast_fein', (string)max(-0.1, min(0.1, (float)($_POST['elast_fein'] ?? 0))));
         set_setting('rad_modus', ($_POST['modus'] ?? 'natuerlich') === 'automatik' ? 'automatik' : 'natuerlich');
         set_setting('rad_auto_x', (string)max(2, (int)($_POST['auto_x'] ?? 25)));
@@ -77,7 +77,7 @@ include __DIR__ . '/header.php';
         <label>Ballgröße (1–2 Bogenlängen, 1,8 = Standard): <input name="ball_groesse" type="number" step="0.1" min="1" max="2" value="<?= $S['ball_groesse'] ?>"></label>
         <label>Schwerkraft (1,0 = leicht … 4,2 = normal … 10,0 = sehr stark): <input name="grav" type="number" step="0.1" min="1" max="10" value="<?= $S['grav'] ?>"></label>
         <label>Anfangs-Widerstand (0,2 = explosiv … 3,0 = zahm): <input name="start_widerstand" type="number" step="0.05" min="0.2" max="3" value="<?= $S['start_widerstand'] ?>"></label>
-        <label>Elastizität grob (0,05 = hart … 0,95 = Gummiball): <input name="elast" type="number" step="0.05" min="0.05" max="0.95" value="<?= $S['elast'] ?>"></label>
+        <label>Elastizität grob (0,2 = hart … 1,0 = elastisch … 2,0 = superspringend): <input name="elast" type="number" step="0.05" min="0.2" max="2" value="<?= $S['elast'] ?>"></label>
         <label>Elastizität Feinzustellung (−0,10 bis +0,10): <input name="elast_fein" type="number" step="0.01" min="-0.1" max="0.1" value="<?= $S['elast_fein'] ?>"></label>
         <label>Modus:
             <select name="modus">
@@ -139,7 +139,7 @@ include __DIR__ . '/header.php';
         <div class="regler"><label>Ballgröße: <strong id="rad-ball-wert"><?= $S['ball_groesse'] ?></strong></label>
         <input type="range" id="rad-ball" min="1" max="2" step="0.1" value="<?= $S['ball_groesse'] ?>"></div>
         <div class="regler"><label>Elastizität grob: <strong id="rad-elast-wert"><?= $S['elast'] ?></strong></label>
-        <input type="range" id="rad-elast" min="0.05" max="0.95" step="0.05" value="<?= $S['elast'] ?>"></div>
+        <input type="range" id="rad-elast" min="0.2" max="2" step="0.05" value="<?= $S['elast'] ?>"></div>
         <div class="regler"><label>Elastizität fein: <strong id="rad-elastfein-wert"><?= $S['elast_fein'] ?></strong></label>
         <input type="range" id="rad-elastfein" min="-0.1" max="0.1" step="0.01" value="<?= $S['elast_fein'] ?>"></div>
         <div class="regler"><label>Laufzeit: <strong id="rad-laufzeit-wert"><?= $S['laufzeit'] ?></strong>×</label>
