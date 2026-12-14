@@ -38,13 +38,13 @@
         var g = parseFloat(window.RAD_GRAV);
         if (window.RAD_TEST && window.RAD_GRAV_LIVE) g = parseFloat(window.RAD_GRAV_LIVE);
         if (isNaN(g) || g <= 0) g = 4.2;
-        return Math.min(10, Math.max(1, g)) * R;
+        return Math.min(20, Math.max(1, g)) * R;
     }
     function startWiderstand() {
         var s = parseFloat(window.RAD_START_W);
         if (window.RAD_TEST && window.RAD_START_W_LIVE) s = parseFloat(window.RAD_START_W_LIVE);
         if (isNaN(s) || s <= 0) s = 1;
-        return Math.min(3, Math.max(0.2, s));
+        return Math.min(5, Math.max(0.2, s));
     }
 
     function segFarbe(i) {
@@ -81,6 +81,12 @@
         if (window.RAD_TEST && window.RAD_INNER_SPEICHE_LIVE) s = parseFloat(window.RAD_INNER_SPEICHE_LIVE);
         if (isNaN(s) || s < 0) s = 0;
         return Math.min(10, Math.max(0, s)) / 100;
+    }
+    function muldenHalt() {
+        var s = parseFloat(window.RAD_HALT);
+        if (window.RAD_TEST && window.RAD_HALT_LIVE) s = parseFloat(window.RAD_HALT_LIVE);
+        if (isNaN(s) || s < 0) s = 50;
+        return Math.min(100, Math.max(0, s));
     }
     function kranzGroesse() {
         var s = parseFloat(window.RAD_KRANZ);
@@ -231,7 +237,8 @@
             var x = $('rad-sens-wert');
             if (x) x.textContent = sliderS.value;
         });
-        cfg.sens = parseFloat(sliderS.value) || 1;
+        cfg.sens = parseFloat(sliderS.value);
+        if (isNaN(cfg.sens)) cfg.sens = 1;
     }
 
     function api(action, data) {
@@ -606,7 +613,9 @@
             }
         } else {
             var aw = wheelAngle + (pocketOffset || 0);
-            var haltMin = 0.45 - 0.5 * Math.min(1, Math.abs(wheelVel) / 4);
+            var haltS = muldenHalt();
+            var haltFast = 0.45 - (haltS / 100);
+            var haltMin = 0.45 - (0.45 - haltFast) * Math.min(1, Math.abs(wheelVel) / 4);
             if (Math.sin(aw) < haltMin) {
                 isSettled = false;
                 pocketOffset = null;

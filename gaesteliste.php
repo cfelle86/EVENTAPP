@@ -80,7 +80,7 @@ if ($u) {
         <label>Laufzeit-Faktor: <strong id="rad-laufzeit-wert"><?= h((string)$S['laufzeit']) ?></strong>×</label>
         <input type="range" id="rad-laufzeit" min="0.5" max="3" step="0.1" value="<?= h((string)$S['laufzeit']) ?>">
         <label>Zug-Intensität: <strong id="rad-sens-wert"><?= h((string)$S['empfindlichkeit']) ?></strong>×</label>
-        <input type="range" id="rad-sens" min="0.5" max="2.5" step="0.1" value="<?= h((string)$S['empfindlichkeit']) ?>">
+        <input type="range" id="rad-sens" min="0" max="2" step="0.1" value="<?= h((string)$S['empfindlichkeit']) ?>">
     </div>
     <div class="rad-ergebnis" id="rad-ergebnis" hidden></div>
 </div>
@@ -127,6 +127,7 @@ window.RAD_INNER_SPITZE = <?= (float)$S['innen_spitze'] ?>;
 window.RAD_INNER_SPEICHE = <?= (float)$S['innen_speiche'] ?>;
 window.RAD_KRANZ = <?= (float)$S['kranz'] ?>;
 window.RAD_RAND_SPITZE = <?= (float)$S['rand_spitze'] ?>;
+window.RAD_HALT = <?= (float)$S['halt'] ?>;
 window.RAD_BALL = <?= (float)$S['ball_groesse'] ?>;
 window.RAD_GRAV = <?= (float)$S['grav'] ?>;
 window.RAD_START_W = <?= (float)$S['start_widerstand'] ?>;
