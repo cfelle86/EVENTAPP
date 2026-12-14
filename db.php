@@ -53,6 +53,7 @@ function ensure_columns(PDO $pdo): void
         ['users', 'invite_code', DB_DRIVER === 'mysql' ? 'VARCHAR(64) DEFAULT NULL' : 'TEXT DEFAULT NULL'],
         ['users', 'eingeladen_von', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
         ['users', 'herz_nummer', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
+        ['gewinne', 'titel', DB_DRIVER === 'mysql' ? "VARCHAR(160) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''"],
     ];
     foreach ($spalten as [$tabelle, $spalte, $ddl]) {
         if (DB_DRIVER === 'mysql') {
@@ -278,6 +279,7 @@ function sqlite_schema(): array
             user_id INTEGER NOT NULL,
             aktion_id INTEGER NOT NULL,
             teilnahme_id INTEGER DEFAULT NULL,
+            titel TEXT NOT NULL DEFAULT '',
             art TEXT NOT NULL DEFAULT 'guthaben',
             betrag REAL NOT NULL DEFAULT 0,
             code TEXT NOT NULL DEFAULT '',
@@ -717,6 +719,7 @@ function mysql_schema(): array
             user_id INT NOT NULL,
             aktion_id INT NOT NULL,
             teilnahme_id INT DEFAULT NULL,
+            titel VARCHAR(160) NOT NULL DEFAULT '',
             art VARCHAR(12) NOT NULL DEFAULT 'guthaben',
             betrag DECIMAL(10,2) NOT NULL DEFAULT 0,
             code VARCHAR(64) NOT NULL DEFAULT '',

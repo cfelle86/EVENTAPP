@@ -324,7 +324,7 @@ function gewinn_erstellen(int $userId, array $a, ?int $teilnahmeId, string $art,
 
 function gewinne_offen(int $userId): array
 {
-    $st = db()->prepare("SELECT g.*, a.titel FROM gewinne g LEFT JOIN aktionen a ON a.id = g.aktion_id WHERE g.user_id = ? AND g.status = 'offen' ORDER BY g.id DESC");
+    $st = db()->prepare("SELECT g.*, COALESCE(NULLIF(g.titel, ''), a.titel, 'Aktion') AS titel FROM gewinne g LEFT JOIN aktionen a ON a.id = g.aktion_id WHERE g.user_id = ? AND g.status = 'offen' ORDER BY g.id DESC");
     $st->execute([$userId]);
     return $st->fetchAll();
 }
@@ -2606,8 +2606,8 @@ function rad_gewinn_buchen(int $uid, array $S): array
     }
     $code = 'MFR-FREE:' . $uid . ':' . new_qr_token();
     $verfall = date('Y-m-d H:i:s', time() + $S['gueltigkeit_tage'] * 86400);
-    db()->prepare("INSERT INTO gewinne (user_id, aktion_id, teilnahme_id, art, betrag, code, status, verfaellt_am) VALUES (?, 0, NULL, 'freikarte', 0, ?, 'offen', ?)")
-        ->execute([$uid, $code, $verfall]);
+    db()->prepare("INSERT INTO gewinne (user_id, aktion_id, teilnahme_id, art, titel, betrag, code, status, verfaellt_am) VALUES (?, 0, NULL, 'freikarte', ?, 0, ?, 'offen', ?)")
+        ->execute([$uid, $titel, $code, $verfall]);
     $gid = (int)db()->lastInsertId();
     return ['id' => $gid, 'titel' => $titel, 'code' => $code, 'verfaellt_am' => $verfall];
 }
