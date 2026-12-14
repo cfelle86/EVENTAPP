@@ -50,6 +50,7 @@ if ($u) {
         </div>
     </div>
     <div class="rad-regler">
+        <button class="btn small ghost" id="rad-sound-btn" type="button">🔊 Sound an</button>
         <label>Laufzeit-Faktor: <strong id="rad-laufzeit-wert"><?= h((string)$S['laufzeit']) ?></strong>×</label>
         <input type="range" id="rad-laufzeit" min="0.5" max="3" step="0.1" value="<?= h((string)$S['laufzeit']) ?>">
         <label>Zug-Intensität: <strong id="rad-sens-wert"><?= h((string)$S['empfindlichkeit']) ?></strong>×</label>
@@ -93,7 +94,7 @@ if ($u) {
 window.RAD_DARF = <?= $u && $darf ? 'true' : 'false' ?>;
 window.RAD_STREAK = <?= (int)$streak ?>;
 window.RAD_WIDERSTAND = <?= (float)$S['widerstand'] ?>;
-<?php if ($sperre): ?>window.RAD_SPERR_BIS = '<?= h((string)$sperre) ?>';<?php endif; ?>
+window.RAD_SPERR_BIS = <?= $sperre ? "'" . h((string)$sperre) . "'" : 'null' ?>;
 </script>
 <script src="gaesteliste.js?v=<?= filemtime(__DIR__ . '/gaesteliste.js') ?>"></script>
 <?php include __DIR__ . '/footer.php'; ?>

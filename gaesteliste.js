@@ -46,6 +46,57 @@
     var darf = !!window.RAD_DARF;
     var letzteTs = 0;
 
+    /* ---- Sound (Web Audio, synthetisiert) ---- */
+    var audioCtx = null, surr = null;
+    var muted = (typeof localStorage !== 'undefined') && localStorage.getItem('rad_muted') === '1';
+    var letzterKlang = 0;
+    function audio() {
+        if (audioCtx) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        }
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+        var o1 = audioCtx.createOscillator(); o1.type = 'sawtooth';
+        var o2 = audioCtx.createOscillator(); o2.type = 'sawtooth';
+        var f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; f.Q.value = 4;
+        var g = audioCtx.createGain(); g.gain.value = 0;
+        o1.connect(f); o2.connect(f); f.connect(g); g.connect(audioCtx.destination);
+        o1.start(); o2.start();
+        surr = { o1: o1, o2: o2, f: f, g: g };
+        return audioCtx;
+    }
+    function klang(freq, vol) {
+        if (!audioCtx || muted || vol <= 0) return;
+        var t = audioCtx.currentTime;
+        var o = audioCtx.createOscillator(); o.type = 'triangle'; o.frequency.value = freq;
+        var o2 = audioCtx.createOscillator(); o2.type = 'square'; o2.frequency.value = freq * 1.5;
+        var g = audioCtx.createGain();
+        g.gain.setValueAtTime(Math.min(0.18, vol), t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+        o.connect(g); o2.connect(g); g.connect(audioCtx.destination);
+        o.start(t); o2.start(t);
+        o.stop(t + 0.08); o2.stop(t + 0.08);
+    }
+    function schlag(freq, staerke) {
+        var now = performance.now();
+        if (now - letzterKlang < 30) return;
+        letzterKlang = now;
+        klang(freq, 0.04 + Math.abs(staerke) * 0.0009);
+    }
+    function surrUpdate() {
+        if (!surr || !audioCtx) return;
+        var speed = Math.abs(wheelVel);
+        var t = audioCtx.currentTime;
+        var ziel = (laeuft && !muted && speed > 0.02) ? Math.min(0.05, 0.008 + speed * 0.0025) : 0;
+        var freq = 30 + speed * 26;
+        surr.o1.frequency.setTargetAtTime(freq, t, 0.05);
+        surr.o2.frequency.setTargetAtTime(freq * 1.007 + 1.2, t, 0.05);
+        surr.f.frequency.setTargetAtTime(400 + speed * 90, t, 0.08);
+        surr.g.gain.setTargetAtTime(ziel, t, 0.08);
+    }
+
     var sliderL = $('rad-laufzeit'), sliderS = $('rad-sens');
     if (sliderL) {
         sliderL.addEventListener('input', function () {
@@ -173,6 +224,7 @@
     canvas.addEventListener('pointerdown', function (e) {
         if (!darf || laeuft) return;
         isDragging = true;
+        audio();
         startY = e.clientY;
         lastY = e.clientY;
         startTime = performance.now();
@@ -240,11 +292,13 @@
             if (ballR > R - ballRadius) {
                 ballR = R - ballRadius;
                 radialVel = -Math.abs(radialVel) * 0.45;
+                schlag(600, radialVel * 0.7);
             }
             if (ballR < rInner + ballRadius) {
                 ballR = rInner + ballRadius;
                 radialVel = Math.abs(radialVel) * 0.72 + 45;
                 ballVel += (Math.random() - 0.5) * 1.8;
+                schlag(950, radialVel);
             }
             var bx = cx + ballR * Math.cos(ballAngle);
             var by = cy + ballR * Math.sin(ballAngle);
@@ -263,6 +317,7 @@
                     ballAngle = Math.atan2(by - cy, bx - cx);
                     radialVel = -radialVel * 0.65 - 30;
                     ballVel += (Math.random() - 0.5) * 2.2;
+                    schlag(600, radialVel);
                     break;
                 }
             }
@@ -368,6 +423,7 @@
         letzteTs = ts;
         if (laeuft && dt > 0) {
             physique(dt);
+            surrUpdate();
             if (isSettled && Math.abs(wheelVel) < 0.015) {
                 wheelVel = 0;
                 laeuft = false;
@@ -391,6 +447,17 @@
         requestAnimationFrame(loop);
     }
 
+    var sndBtn = $('rad-sound-btn');
+    function sndLabel() { if (sndBtn) sndBtn.textContent = muted ? '\uD83D\uDD07 Sound aus' : '\uD83D\uDD0A Sound an'; }
+    if (sndBtn) {
+        sndLabel();
+        sndBtn.addEventListener('click', function () {
+            muted = !muted;
+            try { localStorage.setItem('rad_muted', muted ? '1' : '0'); } catch (err) {}
+            if (!muted) audio();
+            sndLabel();
+        });
+    }
     if (!darf && window.RAD_SPERR_BIS) sperrCountdown(window.RAD_SPERR_BIS);
     zeichne();
     requestAnimationFrame(loop);
