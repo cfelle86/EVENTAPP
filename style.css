@@ -635,3 +635,53 @@ label.fld { display: block; font-size: .8rem; color: var(--muted); margin-bottom
 .badge-hh { background: rgba(255, 209, 102, .15); color: #ffd166; border: 1px solid rgba(255, 209, 102, .5); }
 
 .inline-edit { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+/* ---- Verfalls-Visualisierung der Spielgewinne ---- */
+#verfall-box {
+    position: fixed;
+    right: 12px;
+    bottom: 76px;
+    z-index: 1200;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+}
+.verfall-chip {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(135deg, #1f2b1f, #243a24);
+    border: 1px solid rgba(74, 222, 128, .5);
+    border-radius: 12px;
+    padding: 7px 12px 7px 6px;
+    min-width: 150px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, .5);
+    animation: verfallIn .45s ease;
+}
+.verfall-chip .vtext { display: flex; flex-direction: column; line-height: 1.15; }
+.verfall-chip .vtext strong { font-size: .9rem; }
+.verfall-chip .vrest { font-size: .74rem; color: var(--muted); }
+.vring { width: 30px; height: 30px; transform: rotate(-90deg); flex: 0 0 30px; }
+.vring circle { fill: none; stroke-width: 3; }
+.vring .vring-bg { stroke: rgba(255, 255, 255, .12); }
+.vring .vring-fg { stroke: #4ade80; stroke-linecap: round; transition: stroke-dashoffset .5s linear, stroke .5s linear; }
+.verfall-chip.bald {
+    border-color: #ff5c7a;
+    animation: verfallBlink .8s step-start infinite;
+}
+.verfall-chip.pop { animation: seifenblase .9s ease forwards; pointer-events: none; }
+@keyframes verfallIn {
+    from { transform: translateY(14px) scale(.9); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+@keyframes verfallBlink {
+    50% { background: rgba(255, 92, 122, .25); border-color: #ff5c7a; }
+}
+@keyframes seifenblase {
+    0% { transform: scale(1); opacity: 1; filter: brightness(1); }
+    35% { transform: scale(1.18); opacity: 1; filter: brightness(1.6); }
+    70% { transform: scale(1.45); opacity: .55; filter: brightness(2.2); border-radius: 50%; }
+    100% { transform: scale(1.8); opacity: 0; filter: brightness(3); border-radius: 50%; }
+}
