@@ -7,14 +7,15 @@ $u = require_login();
 $loc = event_location();
 $times = time_options();
 
-$introSt = db()->prepare("SELECT skey, svalue FROM settings WHERE skey IN (?, ?)");
-$introSt->execute(['radar_intro_sekunden', 'radar_intro_deckkraft']);
+$introSt = db()->prepare("SELECT skey, svalue FROM settings WHERE skey IN (?, ?, ?)");
+$introSt->execute(['radar_intro_sekunden', 'radar_intro_deckkraft', 'radar_intro_dimmung']);
 $iset = [];
 foreach ($introSt->fetchAll() as $row) {
     $iset[$row['skey']] = $row['svalue'];
 }
 $introSekunden = max(0, min(10, (float)($iset['radar_intro_sekunden'] ?? 4)));
 $introDeckkraft = max(0, min(100, (float)($iset['radar_intro_deckkraft'] ?? 60)));
+$introDimmung = max(0, min(100, (float)($iset['radar_intro_dimmung'] ?? 50)));
 $showIntro = false;
 if ($introSekunden > 0 && empty($_SESSION['radar_intro_gezeigt'])) {
     $_SESSION['radar_intro_gezeigt'] = 1;
@@ -126,7 +127,7 @@ include __DIR__ . '/header.php';
 
 <script>
 const EV = <?= json_encode(['name' => $loc['name'], 'lat' => $loc['lat'], 'lng' => $loc['lng']]) ?>;
-const INTRO = { aktiv: <?= $showIntro ? 'true' : 'false' ?>, dauer: <?= json_encode($introSekunden) ?>, deckkraft: <?= json_encode($introDeckkraft) ?> };
+const INTRO = { aktiv: <?= $showIntro ? 'true' : 'false' ?>, dauer: <?= json_encode($introSekunden) ?>, deckkraft: <?= json_encode($introDeckkraft) ?>, dimmung: <?= json_encode($introDimmung) ?> };
 const times = <?= json_encode($times) ?>;
 
 const map = L.map('map').setView([EV.lat, EV.lng], 11);
@@ -182,20 +183,26 @@ async function api(params) {
     return r.json();
 }
 
-let introStarted = false, introActive = false, introRAF = null, introCanvas = null, introStart = 0;
+let introStarted = false, introActive = false, introRAF = null, introCanvas = null, introStart = 0, introAngle = 0;
 const introPending = {};
 
-function angleFromEV(lat, lng) {
-    const kx = 111.32 * Math.cos(EV.lat * Math.PI / 180), ky = 110.57;
-    const dx = (lng - EV.lng) * kx, dy = (lat - EV.lat) * ky;
+function angleFromPoint(lat0, lng0, lat, lng) {
+    const kx = 111.32 * Math.cos(lat0 * Math.PI / 180), ky = 110.57;
+    const dx = (lng - lng0) * kx, dy = (lat - lat0) * ky;
     return (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
 }
 
 function startIntro() {
     introActive = true;
+    const container = map.getContainer();
+    if (INTRO.dimmung > 0) {
+        const dim = document.createElement('div');
+        dim.className = 'radar-dim';
+        container.appendChild(dim);
+        requestAnimationFrame(() => { dim.style.opacity = String(INTRO.dimmung / 100); });
+    }
     introCanvas = document.createElement('canvas');
     introCanvas.className = 'radar-canvas';
-    const container = map.getContainer();
     container.appendChild(introCanvas);
     const skip = document.createElement('button');
     skip.className = 'btn small radar-skip';
@@ -210,9 +217,9 @@ function introLoop(now) {
     if (!introActive) return;
     const t = (now - introStart) / 1000;
     const frac = Math.min(1, t / INTRO.dauer);
-    const angle = frac * 360;
-    drawBeam(angle);
-    revealPassed(angle);
+    introAngle = frac * 360;
+    drawBeam(introAngle);
+    revealPassed();
     if (frac >= 1) { endIntro(); return; }
     introRAF = requestAnimationFrame(introLoop);
 }
@@ -228,8 +235,7 @@ function drawBeam(angleDeg) {
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const center = map.latLngToContainerPoint([EV.lat, EV.lng]);
-    const cx = center.x, cy = center.y;
+    const cx = w / 2, cy = h / 2;
     const radius = Math.sqrt(w * w + h * h);
     const intensity = INTRO.deckkraft / 100;
     const N = 45, sweep = 80;
@@ -257,10 +263,12 @@ function drawBeam(angleDeg) {
     ctx.fill();
 }
 
-function revealPassed(angle) {
+function revealPassed() {
+    const c = map.getCenter();
     for (const id in introPending) {
         const p = introPending[id];
-        if (!p.done && p.angle <= angle + 3) {
+        if (p.done) continue;
+        if (angleFromPoint(c.lat, c.lng, p.lat, p.lng) <= introAngle + 3) {
             p.done = true;
             const el = document.querySelector('.req-' + id);
             if (el) { el.classList.add('revealed', 'ping'); }
@@ -275,7 +283,13 @@ function endIntro() {
         const el = document.querySelector('.req-' + id);
         if (el) el.classList.add('revealed');
     }
-    if (introCanvas) introCanvas.remove();
+    const fade = (el) => {
+        if (!el) return;
+        el.classList.add('fadeout');
+        setTimeout(() => el.remove(), 800);
+    };
+    fade(introCanvas);
+    fade(document.querySelector('.radar-dim'));
     const skip = document.querySelector('.radar-skip');
     if (skip) skip.remove();
 }
@@ -322,7 +336,7 @@ function render() {
         if (INTRO.aktiv && introActive) {
             const el = document.querySelector('.req-' + r.id);
             if (el) { el.style.opacity = '0'; }
-            introPending[r.id] = { angle: angleFromEV(r.lat, r.lng), done: false };
+            introPending[r.id] = { lat: r.lat, lng: r.lng, done: false };
         }
     });
 

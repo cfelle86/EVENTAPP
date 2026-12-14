@@ -272,6 +272,19 @@ table.list tr:hover td { background: rgba(255, 255, 255, .02); }
     inset: 0;
     pointer-events: none;
     z-index: 450;
+    transition: opacity .7s ease;
+}
+.radar-dim {
+    position: absolute;
+    inset: 0;
+    background: #000;
+    pointer-events: none;
+    z-index: 440;
+    opacity: 0;
+    transition: opacity .7s ease;
+}
+.radar-canvas.fadeout, .radar-dim.fadeout {
+    opacity: 0 !important;
 }
 .radar-skip {
     position: absolute;

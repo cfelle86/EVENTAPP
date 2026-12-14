@@ -18,23 +18,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'save_radar') {
         $sek = max(0, min(10, (float)($_POST['sekunden'] ?? 4)));
         $deck = max(0, min(100, (float)($_POST['deckkraft'] ?? 60)));
+        $dim = max(0, min(100, (float)($_POST['dimmung'] ?? 50)));
         set_setting('radar_intro_sekunden', (string)$sek);
         set_setting('radar_intro_deckkraft', (string)$deck);
-        set_flash('Radar-Animation gespeichert: ' . $sek . ' s Dauer, ' . $deck . ' % Intensität.');
+        set_setting('radar_intro_dimmung', (string)$dim);
+        set_flash('Radar-Animation gespeichert: ' . $sek . ' s Dauer, ' . $deck . ' % Intensität, ' . $dim . ' % Dimmung.');
     }
     header('Location: location.php');
     exit;
 }
 
 $loc = event_location();
-$stR = db()->prepare("SELECT skey, svalue FROM settings WHERE skey IN (?, ?)");
-$stR->execute(['radar_intro_sekunden', 'radar_intro_deckkraft']);
+$stR = db()->prepare("SELECT skey, svalue FROM settings WHERE skey IN (?, ?, ?)");
+$stR->execute(['radar_intro_sekunden', 'radar_intro_deckkraft', 'radar_intro_dimmung']);
 $iset = [];
 foreach ($stR->fetchAll() as $row) {
     $iset[$row['skey']] = $row['svalue'];
 }
 $introSekunden = (float)($iset['radar_intro_sekunden'] ?? 4);
 $introDeckkraft = (float)($iset['radar_intro_deckkraft'] ?? 60);
+$introDimmung = (float)($iset['radar_intro_dimmung'] ?? 50);
 
 include __DIR__ . '/../header.php';
 ?>
@@ -63,7 +66,7 @@ include __DIR__ . '/../header.php';
         <div class="fldrow3">
             <div><label class="fld">Dauer in Sekunden (0–10)</label><input type="number" name="sekunden" min="0" max="10" step="0.5" value="<?= h($introSekunden) ?>"></div>
             <div><label class="fld">Strahl-Intensität in % (0–100)</label><input type="number" name="deckkraft" min="0" max="100" step="5" value="<?= h($introDeckkraft) ?>"></div>
-            <div></div>
+            <div><label class="fld">Dimmung der Karte in % (0–100)</label><input type="number" name="dimmung" min="0" max="100" step="5" value="<?= h($introDimmung) ?>"></div>
         </div>
         <button class="btn" type="submit">Radar-Animation speichern</button>
     </form>
