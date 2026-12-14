@@ -7,17 +7,34 @@ $u = require_login();
 $loc = event_location();
 $times = time_options();
 
-$introSt = db()->prepare("SELECT skey, svalue FROM settings WHERE skey IN (?, ?, ?)");
-$introSt->execute(['radar_intro_sekunden', 'radar_intro_deckkraft', 'radar_intro_dimmung']);
-$iset = [];
+$radarKeys = ['radar_stil', 'radar_dauer', 'radar_umdrehungen', 'radar_abdunkeln', 'radar_schweif', 'radar_intensitaet', 'radar_dimmung', 'radar_ping', 'radar_zielliste', 'radar_scramble', 'radar_pin_stil', 'radar_gegenlaeufer', 'radar_ring_speed', 'radar_ringe', 'radar_farbe1', 'radar_farbe2', 'radar_farbe3'];
+$radarDefaults = ['radar_stil' => '1', 'radar_dauer' => '4', 'radar_umdrehungen' => '1', 'radar_abdunkeln' => '70', 'radar_schweif' => '80', 'radar_intensitaet' => '60', 'radar_dimmung' => '50', 'radar_ping' => '1', 'radar_zielliste' => '1', 'radar_scramble' => '1', 'radar_pin_stil' => 'a', 'radar_gegenlaeufer' => '8', 'radar_ring_speed' => '1', 'radar_ringe' => '3', 'radar_farbe1' => '#39ff8e', 'radar_farbe2' => '#39ff8e', 'radar_farbe3' => '#39ff8e'];
+$ph = implode(', ', array_fill(0, count($radarKeys), '?'));
+$introSt = db()->prepare("SELECT skey, svalue FROM settings WHERE skey IN ($ph)");
+$introSt->execute($radarKeys);
+$iset = $radarDefaults;
 foreach ($introSt->fetchAll() as $row) {
     $iset[$row['skey']] = $row['svalue'];
 }
-$introSekunden = max(0, min(10, (float)($iset['radar_intro_sekunden'] ?? 4)));
-$introDeckkraft = max(0, min(100, (float)($iset['radar_intro_deckkraft'] ?? 60)));
-$introDimmung = max(0, min(100, (float)($iset['radar_intro_dimmung'] ?? 50)));
+$R = [
+    'stil' => max(1, min(3, (int)$iset['radar_stil'])),
+    'dauer' => max(0, min(10, (float)$iset['radar_dauer'])),
+    'umdrehungen' => max(1, min(5, (int)$iset['radar_umdrehungen'])),
+    'abdunkeln' => max(0, min(100, (float)$iset['radar_abdunkeln'])),
+    'schweif' => max(10, min(360, (float)$iset['radar_schweif'])),
+    'intensitaet' => max(0, min(100, (float)$iset['radar_intensitaet'])),
+    'dimmung' => max(0, min(100, (float)$iset['radar_dimmung'])),
+    'ping' => max(0, min(5, (int)$iset['radar_ping'])),
+    'zielliste' => (int)$iset['radar_zielliste'],
+    'scramble' => (int)$iset['radar_scramble'],
+    'pinStil' => in_array($iset['radar_pin_stil'], ['a', 'b', 'c', 'd', 'e', 'f'], true) ? $iset['radar_pin_stil'] : 'a',
+    'gegenlaeufer' => max(4, min(16, (int)$iset['radar_gegenlaeufer'])),
+    'ringSpeed' => max(0.25, min(3, (float)$iset['radar_ring_speed'])),
+    'ringe' => max(2, min(4, (int)$iset['radar_ringe'])),
+    'farbe' => in_array($iset['radar_stil'], ['2', '3'], true) ? $iset['radar_farbe' . (int)$iset['radar_stil']] : $iset['radar_farbe1'],
+];
 $showIntro = false;
-if ($introSekunden > 0 && empty($_SESSION['radar_intro_gezeigt'])) {
+if ($R['dauer'] > 0 && empty($_SESSION['radar_intro_gezeigt'])) {
     $_SESSION['radar_intro_gezeigt'] = 1;
     $showIntro = true;
 }
@@ -128,7 +145,24 @@ include __DIR__ . '/header.php';
 <script src="radar-intro.js?v=<?= filemtime(__DIR__ . '/radar-intro.js') ?>"></script>
 <script>
 const EV = <?= json_encode(['name' => $loc['name'], 'lat' => $loc['lat'], 'lng' => $loc['lng']]) ?>;
-const INTRO = { aktiv: <?= $showIntro ? 'true' : 'false' ?>, dauer: <?= json_encode($introSekunden) ?>, deckkraft: <?= json_encode($introDeckkraft) ?>, dimmung: <?= json_encode($introDimmung) ?> };
+const INTRO = {
+    aktiv: <?= $showIntro ? 'true' : 'false' ?>,
+    stil: <?= json_encode($R['stil']) ?>,
+    dauer: <?= json_encode($R['dauer']) ?>,
+    umdrehungen: <?= json_encode($R['umdrehungen']) ?>,
+    abdunkeln: <?= json_encode($R['abdunkeln']) ?>,
+    schweif: <?= json_encode($R['schweif']) ?>,
+    intensitaet: <?= json_encode($R['intensitaet']) ?>,
+    dimmung: <?= json_encode($R['dimmung']) ?>,
+    ping: <?= json_encode($R['ping']) ?>,
+    zielliste: <?= $R['zielliste'] ? 'true' : 'false' ?>,
+    scramble: <?= $R['scramble'] ? 'true' : 'false' ?>,
+    pinStil: <?= json_encode($R['pinStil']) ?>,
+    gegenlaeufer: <?= json_encode($R['gegenlaeufer']) ?>,
+    ringSpeed: <?= json_encode($R['ringSpeed']) ?>,
+    ringe: <?= json_encode($R['ringe']) ?>,
+    farbe: <?= json_encode($R['farbe']) ?>
+};
 const times = <?= json_encode($times) ?>;
 
 const map = L.map('map').setView([EV.lat, EV.lng], 11);
@@ -186,10 +220,88 @@ async function api(params) {
 
 let introStarted = false, introActive = false, introHandle = null;
 const introPending = {};
+let listCount = 0;
+
+function distKm(a, b) {
+    const R = 6371, toR = x => x * Math.PI / 180;
+    const dLat = toR(b.lat - a.lat), dLng = toR(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(toR(a.lat)) * Math.cos(toR(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function listText(r) {
+    const n = membersOf(r).length;
+    const d = Math.round(distKm({ lat: r.lat, lng: r.lng }, { lat: EV.lat, lng: EV.lng }));
+    return r.genderAge + ' \u00b7 ' + euro(r.gebot) + (n > 1 ? ' \u00b7 ' + n + ' Pers.' : '') + ' \u00b7 ' + d + ' km';
+}
+
+function addListEntry(r) {
+    let box = document.getElementById('radar-list');
+    if (!box || listCount >= 8) return;
+    const letter = String.fromCharCode(65 + listCount++);
+    const item = document.createElement('div');
+    item.className = 'radar-item';
+    const label = document.createElement('span');
+    label.className = 'radar-letter';
+    label.textContent = letter;
+    const txt = document.createElement('span');
+    item.appendChild(label);
+    item.appendChild(txt);
+    box.appendChild(item);
+    const text = listText(r);
+    if (!INTRO.scramble) { txt.textContent = text; return; }
+    const pool = '0123456789ABCDEFXKWNMRZ';
+    let step = 0;
+    const total = Math.max(8, text.length * 2);
+    const iv = setInterval(() => {
+        step++;
+        const solved = Math.floor((step / total) * text.length);
+        let out = '';
+        for (let i = 0; i < text.length; i++) {
+            out += i < solved ? text[i] : pool[Math.floor(Math.random() * pool.length)];
+        }
+        txt.textContent = out;
+        txt.style.opacity = step >= total ? '1' : String(0.45 + 0.55 * (solved / text.length));
+        if (step >= total) { txt.textContent = text; clearInterval(iv); }
+    }, 45);
+}
 
 function revealReq(id) {
-    const el = document.querySelector('.req-' + id);
-    if (el) { el.classList.add('revealed', 'ping'); }
+    const r = (DATA.requests || []).find(x => String(x.id) === String(id));
+    if (r && INTRO.zielliste) addListEntry(r);
+}
+
+function startIntro() {
+    if (INTRO.aktiv && !introStarted) {
+        introStarted = true;
+        introActive = true;
+        if (INTRO.zielliste) {
+            const box = document.createElement('div');
+            box.id = 'radar-list';
+            map.getContainer().appendChild(box);
+        }
+        introHandle = startRadarIntro(map, {
+            stil: INTRO.stil,
+            dauer: INTRO.dauer,
+            umdrehungen: INTRO.umdrehungen,
+            schweif: INTRO.schweif,
+            intensitaet: INTRO.intensitaet,
+            abdunkeln: INTRO.abdunkeln,
+            dimmung: INTRO.dimmung,
+            pingDurchgaenge: INTRO.ping,
+            farbe: INTRO.farbe,
+            gegenlaeufer: INTRO.gegenlaeufer,
+            ringSpeed: INTRO.ringSpeed,
+            ringe: INTRO.ringe,
+            pending: introPending,
+            onReveal: revealReq,
+            onEnd: () => {
+                introActive = false;
+                const box = document.getElementById('radar-list');
+                if (box) { box.classList.add('fadeout'); setTimeout(() => box.remove(), 800); }
+            }
+        });
+    }
 }
 
 async function loadData() {
@@ -198,18 +310,7 @@ async function loadData() {
     if (j.ok) {
         DATA = j.data;
         render();
-        if (INTRO.aktiv && !introStarted) {
-            introStarted = true;
-            introActive = true;
-            introHandle = startRadarIntro(map, {
-                dauer: INTRO.dauer,
-                deckkraft: INTRO.deckkraft,
-                dimmung: INTRO.dimmung,
-                pending: introPending,
-                onReveal: revealReq,
-                onEnd: () => { introActive = false; }
-            });
-        }
+        startIntro();
     }
 }
 
@@ -241,8 +342,12 @@ function render() {
         m.on('click', () => openRequest(r.id));
         if (INTRO.aktiv && introActive) {
             const el = document.querySelector('.req-' + r.id);
-            if (el) { el.style.opacity = '0'; }
-            introPending[r.id] = { lat: r.lat, lng: r.lng, done: false };
+            const p = introPending[r.id];
+            if (el) {
+                if (p && p.done) { el.classList.add('revealed'); }
+                else { el.classList.add('veiled'); el.style.opacity = ''; }
+            }
+            if (!p) { introPending[r.id] = { lat: r.lat, lng: r.lng, done: false, passCount: 0 }; }
         }
     });
 
@@ -332,9 +437,29 @@ function membersOf(r) {
     return list;
 }
 function bodyIcon(g) { return g === 'W' ? '🚺' : (g === 'M' ? '🚹' : '🧍'); }
+function emojiIcon(g) { return g === 'W' ? '👩' : (g === 'M' ? '👨' : '🧑'); }
+function figSvg(g) {
+    if (g === 'W') {
+        return '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="4" r="2.4"/><path d="M12 7.2 L9.6 9 L6.8 20.5 L9.2 20.5 L10 23 L11.4 23 L12 20.9 L12.6 23 L14 23 L14.8 20.5 L17.2 20.5 L14.4 9 Z"/></svg>';
+    }
+    if (g === 'M') {
+        return '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="4" r="2.4"/><path d="M9.4 7.5 L14.6 7.5 L14.6 14 L13.8 14 L13.8 21 L12.4 21 L12.4 14.5 L11.6 14.5 L11.6 21 L10.2 21 L10.2 14 L9.4 14 Z"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="4" r="2.4"/><rect x="9" y="7.5" width="6" height="6.5" rx="1.5"/><rect x="10.2" y="15" width="3.6" height="6.5" rx="1.2"/></svg>';
+}
+function bodyHtml(m) {
+    const g = m.g.toLowerCase(), s = INTRO.pinStil;
+    if (s === 'b' || s === 'c' || s === 'd' || s === 'f') {
+        return '<span class="body pv-' + s + ' body-' + g + '">' + figSvg(m.g) + '</span>';
+    }
+    if (s === 'e') {
+        return '<span class="body pv-e body-' + g + '">' + emojiIcon(m.g) + '</span>';
+    }
+    return '<span class="body pv-a body-' + g + '">' + bodyIcon(m.g) + '</span>';
+}
 function reqIcon(r) {
     const members = membersOf(r);
-    const bodies = members.map(m => '<span class="body body-' + m.g.toLowerCase() + '">' + bodyIcon(m.g) + '</span>').join('');
+    const bodies = members.map(m => bodyHtml(m)).join('');
     const w = Math.max(members.length * 30, 90) + 14;
     const html = '<div class="req-pin req-' + r.id + '"><div class="money">💶 ' + euro(r.gebot) + '</div><div class="chain">' + bodies + '</div></div>';
     return L.divIcon({ className: '', html: html, iconSize: [w, 54], iconAnchor: [w / 2, 48] });
