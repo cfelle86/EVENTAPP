@@ -55,16 +55,20 @@ function ensure_columns(PDO $pdo): void
             $st = $pdo->prepare("SHOW COLUMNS FROM `$tabelle` LIKE ?");
             $st->execute([$spalte]);
             if (!$st->fetch()) {
-                $pdo->exec("ALTER TABLE `$tabelle` ADD COLUMN $ddl");
+                $pdo->exec("ALTER TABLE `$tabelle` ADD COLUMN `$spalte` $ddl");
             }
         } else {
+            try {
+                $pdo->exec("ALTER TABLE $tabelle DROP COLUMN \"TEXT\"");
+            } catch (Throwable $e) {
+            }
             $st = $pdo->query("PRAGMA table_info($tabelle)");
             $vorhanden = false;
             foreach ($st->fetchAll() as $row) {
                 if (strcasecmp((string)$row['name'], $spalte) === 0) { $vorhanden = true; break; }
             }
             if (!$vorhanden) {
-                $pdo->exec("ALTER TABLE $tabelle ADD COLUMN $ddl");
+                $pdo->exec("ALTER TABLE $tabelle ADD COLUMN $spalte $ddl");
             }
         }
     }
