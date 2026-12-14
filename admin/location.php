@@ -60,7 +60,7 @@ include __DIR__ . '/../header.php';
 
 <div class="card">
     <h2>📡 Radar-Intro-Animation</h2>
-    <p class="muted">Beim ersten Öffnen des Radars pro Sitzung dreht sich ein Radarstrahl vom Event-Standort aus und deckt die Gesuch-Pins auf (mit Ping-Effekt). Die Karte selbst bleibt normal, nur die Figuren sind versteckt, bis der Strahl sie überstreicht. 0 Sekunden = Animation aus. Die Intensität regelt, wie kräftig der Strahl leuchtet.</p>
+    <p class="muted">Beim ersten Öffnen des Radars pro Sitzung dreht sich ein Radarstrahl um die Kartenmitte und deckt die Gesuch-Pins auf (mit Ping-Effekt). Eine dimmbare schwarze Ebene legt sich über die Karte und fadet am Ende zusammen mit dem Strahl aus. 0 Sekunden = Animation aus. Intensität = Leuchtkraft des Strahls, Dimmung = Abdunkelung der Karte (0 % = keine Abdunkelung).</p>
     <form method="post" action="location.php">
         <input type="hidden" name="action" value="save_radar">
         <div class="fldrow3">
@@ -69,9 +69,12 @@ include __DIR__ . '/../header.php';
             <div><label class="fld">Dimmung der Karte in % (0–100)</label><input type="number" name="dimmung" min="0" max="100" step="5" value="<?= h($introDimmung) ?>"></div>
         </div>
         <button class="btn" type="submit">Radar-Animation speichern</button>
+        <button class="btn ghost" type="button" id="radar-test">📡 Radar-Test starten</button>
+        <p class="muted">Der Test spielt die Animation direkt auf der Karte oben ab – mit den aktuell eingetragenen Werten, ohne zu speichern.</p>
     </form>
 </div>
 
+<script src="../radar-intro.js"></script>
 <script>
 const EV = <?= json_encode(['lat' => $loc['lat'], 'lng' => $loc['lng']]) ?>;
 const map = L.map('map').setView([EV.lat, EV.lng], 12);
@@ -86,6 +89,21 @@ function sync(latlng) {
 }
 map.on('click', e => sync(e.latlng));
 marker.on('dragend', () => sync(marker.getLatLng()));
+
+let testHandle = null;
+document.getElementById('radar-test').onclick = function () {
+    if (testHandle) { testHandle.end(); testHandle = null; this.textContent = '📡 Radar-Test starten'; return; }
+    const num = (sel, dflt) => { const v = parseFloat(document.querySelector(sel).value); return isNaN(v) || v <= 0 ? dflt : v; };
+    testHandle = startRadarIntro(map, {
+        dauer: num('[name=sekunden]', 4),
+        deckkraft: parseFloat(document.querySelector('[name=deckkraft]').value) || 0,
+        dimmung: parseFloat(document.querySelector('[name=dimmung]').value) || 0,
+        pending: {},
+        onReveal: function () {},
+        onEnd: function () { testHandle = null; document.getElementById('radar-test').textContent = '📡 Radar-Test starten'; }
+    });
+    this.textContent = '⏹ Radar-Test stoppen';
+};
 </script>
 
 <?php include __DIR__ . '/../footer.php'; ?>

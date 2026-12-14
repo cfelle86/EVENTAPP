@@ -125,6 +125,7 @@ include __DIR__ . '/header.php';
     </div>
 </div>
 
+<script src="radar-intro.js"></script>
 <script>
 const EV = <?= json_encode(['name' => $loc['name'], 'lat' => $loc['lat'], 'lng' => $loc['lng']]) ?>;
 const INTRO = { aktiv: <?= $showIntro ? 'true' : 'false' ?>, dauer: <?= json_encode($introSekunden) ?>, deckkraft: <?= json_encode($introDeckkraft) ?>, dimmung: <?= json_encode($introDimmung) ?> };
@@ -183,115 +184,12 @@ async function api(params) {
     return r.json();
 }
 
-let introStarted = false, introActive = false, introRAF = null, introCanvas = null, introStart = 0, introAngle = 0;
+let introStarted = false, introActive = false, introHandle = null;
 const introPending = {};
 
-function angleFromPoint(lat0, lng0, lat, lng) {
-    const kx = 111.32 * Math.cos(lat0 * Math.PI / 180), ky = 110.57;
-    const dx = (lng - lng0) * kx, dy = (lat - lat0) * ky;
-    return (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
-}
-
-function startIntro() {
-    introActive = true;
-    const container = map.getContainer();
-    if (INTRO.dimmung > 0) {
-        const dim = document.createElement('div');
-        dim.className = 'radar-dim';
-        container.appendChild(dim);
-        requestAnimationFrame(() => { dim.style.opacity = String(INTRO.dimmung / 100); });
-    }
-    introCanvas = document.createElement('canvas');
-    introCanvas.className = 'radar-canvas';
-    container.appendChild(introCanvas);
-    const skip = document.createElement('button');
-    skip.className = 'btn small radar-skip';
-    skip.textContent = 'Radar überspringen';
-    skip.onclick = endIntro;
-    container.appendChild(skip);
-    introStart = performance.now();
-    introRAF = requestAnimationFrame(introLoop);
-}
-
-function introLoop(now) {
-    if (!introActive) return;
-    const t = (now - introStart) / 1000;
-    const frac = Math.min(1, t / INTRO.dauer);
-    introAngle = frac * 360;
-    drawBeam(introAngle);
-    revealPassed();
-    if (frac >= 1) { endIntro(); return; }
-    introRAF = requestAnimationFrame(introLoop);
-}
-
-function drawBeam(angleDeg) {
-    const c = introCanvas;
-    const dpr = window.devicePixelRatio || 1;
-    const w = c.parentElement.clientWidth, h = c.parentElement.clientHeight;
-    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
-        c.width = Math.round(w * dpr);
-        c.height = Math.round(h * dpr);
-    }
-    const ctx = c.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    const cx = w / 2, cy = h / 2;
-    const radius = Math.sqrt(w * w + h * h);
-    const intensity = INTRO.deckkraft / 100;
-    const N = 45, sweep = 80;
-    for (let i = 0; i < N; i++) {
-        const a1 = angleDeg - (i + 1) * (sweep / N);
-        const a2 = angleDeg - i * (sweep / N);
-        const alpha = intensity * 0.35 * Math.pow(1 - i / N, 1.6);
-        ctx.fillStyle = 'rgba(57, 255, 142, ' + alpha.toFixed(3) + ')';
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.arc(cx, cy, radius, (a1 - 90) * Math.PI / 180, (a2 - 90) * Math.PI / 180);
-        ctx.closePath();
-        ctx.fill();
-    }
-    const lead = (angleDeg - 90) * Math.PI / 180;
-    ctx.strokeStyle = 'rgba(57, 255, 142, ' + intensity.toFixed(3) + ')';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(lead) * radius, cy + Math.sin(lead) * radius);
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(57, 255, 142, ' + (intensity * 0.9).toFixed(3) + ')';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
-    ctx.fill();
-}
-
-function revealPassed() {
-    const c = map.getCenter();
-    for (const id in introPending) {
-        const p = introPending[id];
-        if (p.done) continue;
-        if (angleFromPoint(c.lat, c.lng, p.lat, p.lng) <= introAngle + 3) {
-            p.done = true;
-            const el = document.querySelector('.req-' + id);
-            if (el) { el.classList.add('revealed', 'ping'); }
-        }
-    }
-}
-
-function endIntro() {
-    introActive = false;
-    if (introRAF) cancelAnimationFrame(introRAF);
-    for (const id in introPending) {
-        const el = document.querySelector('.req-' + id);
-        if (el) el.classList.add('revealed');
-    }
-    const fade = (el) => {
-        if (!el) return;
-        el.classList.add('fadeout');
-        setTimeout(() => el.remove(), 800);
-    };
-    fade(introCanvas);
-    fade(document.querySelector('.radar-dim'));
-    const skip = document.querySelector('.radar-skip');
-    if (skip) skip.remove();
+function revealReq(id) {
+    const el = document.querySelector('.req-' + id);
+    if (el) { el.classList.add('revealed', 'ping'); }
 }
 
 async function loadData() {
@@ -302,7 +200,15 @@ async function loadData() {
         render();
         if (INTRO.aktiv && !introStarted) {
             introStarted = true;
-            startIntro();
+            introActive = true;
+            introHandle = startRadarIntro(map, {
+                dauer: INTRO.dauer,
+                deckkraft: INTRO.deckkraft,
+                dimmung: INTRO.dimmung,
+                pending: introPending,
+                onReveal: revealReq,
+                onEnd: () => { introActive = false; }
+            });
         }
     }
 }
