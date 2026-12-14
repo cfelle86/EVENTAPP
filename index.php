@@ -139,6 +139,12 @@ include __DIR__ . '/header.php';
         <h3>💰 Guthaben</h3>
         <p class="muted">Party-Guthaben aufladen per PayPal, Stripe oder Überweisung und flexibel nutzen.</p>
     </div>
+    <?php if (taxi_settings()['aktiv']): ?>
+    <a class="card" href="taxi.php" style="text-decoration:none;color:inherit">
+        <h3>🚕 Partytaxi & 50/50</h3>
+        <p class="muted">Gemeinsam im Taxi/Bus-Shuttle zur Party und zurück – 30-Minuten-Korridore wählen, Route wird automatisch geplant. Landkreis: 50 % Erstattung mit 50/50-Taxi.</p>
+    </a>
+    <?php endif; ?>
 </div>
 
 <?php include __DIR__ . '/footer.php'; ?>

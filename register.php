@@ -32,9 +32,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors) {
         $username = auto_username($vorname, $geburtsdatum);
         db()->prepare(
-            'INSERT INTO users (username, vorname, nachname, geburtsdatum, plz, ort, strasse, hausnummer, handynummer, geschlecht, zahlungsart, guthaben, passwort_hash, is_admin, is_test, lat, lng, qr_token)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, 0, ?, ?, ?)'
-        )->execute([$username, $vorname, $nachname, $geburtsdatum, $plz, $ort, $strasse, $hausnummer, $handynummer, $geschlecht, $zahlungsart, password_hash($passwort, PASSWORD_DEFAULT), $lat, $lng, new_qr_token()]);
+            'INSERT INTO users (username, vorname, nachname, geburtsdatum, plz, ort, strasse, hausnummer, handynummer, geschlecht, zahlungsart, taxi_5050, guthaben, passwort_hash, is_admin, is_test, lat, lng, qr_token)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, 0, ?, ?, ?)'
+        )->execute([$username, $vorname, $nachname, $geburtsdatum, $plz, $ort, $strasse, $hausnummer, $handynummer, $geschlecht, $zahlungsart, password_hash($passwort, PASSWORD_DEFAULT), isset($_POST['taxi_5050']) ? 1 : 0, $lat, $lng, new_qr_token()]);
         $id = (int)db()->lastInsertId();
         $_SESSION['user_id'] = $id;
         session_regenerate_id(true);
@@ -94,6 +94,7 @@ include __DIR__ . '/header.php';
         <p class="muted" id="mini-map-hint">Klicke in die Karte, um deinen Wohnort zu markieren (optional).</p>
         <input type="hidden" name="lat" id="home-lat" value="">
         <input type="hidden" name="lng" id="home-lng" value="">
+        <label style="display:block;margin-top:12px"><input type="checkbox" name="taxi_5050" value="1" style="width:auto"> Ich habe einen 50/50-Taxi-Gutschein des Landkreis Dingolfing-Landau (18–27 Jahre – berechtigt zum 50 % Taxirabatt)</label>
         <div style="height:12px"></div>
         <button class="btn" type="submit" style="width:100%">Konto erstellen</button>
     </form>

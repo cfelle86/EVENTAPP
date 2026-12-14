@@ -13,8 +13,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ort = trim($_POST['ort'] ?? '');
         $strasse = trim($_POST['strasse'] ?? '');
         $hausnr = trim($_POST['hausnummer'] ?? '');
-        db()->prepare('UPDATE users SET handynummer = ?, plz = ?, ort = ?, strasse = ?, hausnummer = ? WHERE id = ?')
-            ->execute([$handy, $plz, $ort, $strasse, $hausnr, (int)$u['id']]);
+        db()->prepare('UPDATE users SET handynummer = ?, plz = ?, ort = ?, strasse = ?, hausnummer = ?, taxi_5050 = ? WHERE id = ?')
+            ->execute([$handy, $plz, $ort, $strasse, $hausnr, isset($_POST['taxi_5050']) ? 1 : 0, (int)$u['id']]);
         set_flash('Daten gespeichert.');
     } elseif ($action === 'passwort') {
         $alt = (string)($_POST['alt'] ?? '');
@@ -92,6 +92,8 @@ include __DIR__ . '/header.php';
             <label>Hausnummer <input type="text" name="hausnummer" value="<?= h($u['hausnummer']) ?>" maxlength="10"></label>
         </div>
         <p class="muted">Zahlungsart: <?= h(PAYMENT_METHODS[$u['zahlungsart']] ?? $u['zahlungsart']) ?> · SMS-Verifizierung folgt später über seven.io.</p>
+        <label style="display:block;margin-top:12px"><input type="checkbox" name="taxi_5050" value="1" <?= (int)$u['taxi_5050'] ? 'checked' : '' ?> style="width:auto"> Ich habe einen 50/50-Taxi-Gutschein des Landkreis Dingolfing-Landau (18–27 Jahre)</label>
+        <div style="height:12px"></div>
         <button class="btn" type="submit">Daten speichern</button>
     </form>
 </div>

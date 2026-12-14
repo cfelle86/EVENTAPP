@@ -810,3 +810,37 @@ label.fld { display: block; font-size: .8rem; color: var(--muted); margin-bottom
 }
 .hotspot-name { font-weight: 700; color: #fff; }
 .hotspot-count { font-size: .85rem; color: rgba(255, 255, 255, .8); }
+
+
+/* ---- Partytaxi ---- */
+.slot-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+}
+.slot-box {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--panel2);
+    padding: 10px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+}
+.slot-box.slot-zeit { font-weight: 700; }
+.slot-box .slot-zeit { font-weight: 700; font-size: 1.05rem; }
+.slot-box select { width: 100%; }
+.slot-box.slot-voll { opacity: .45; }
+.badge {
+    display: inline-block;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: .78rem;
+    margin-left: 6px;
+    color: var(--text);
+}

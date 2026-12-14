@@ -48,6 +48,7 @@ function ensure_columns(PDO $pdo): void
         ['tickets', 'checkin_am', DB_DRIVER === 'mysql' ? 'DATETIME DEFAULT NULL' : 'TEXT DEFAULT NULL'],
         ['aktionen', 'ausspiel_prozent', DB_DRIVER === 'mysql' ? 'INT NOT NULL DEFAULT 100' : 'INTEGER NOT NULL DEFAULT 100'],
         ['aktionen', 'wiederholungen', DB_DRIVER === 'mysql' ? 'INT NOT NULL DEFAULT 20' : 'INTEGER NOT NULL DEFAULT 20'],
+        ['users', 'taxi_5050', DB_DRIVER === 'mysql' ? 'INT NOT NULL DEFAULT 0' : 'INTEGER NOT NULL DEFAULT 0'],
     ];
     foreach ($spalten as [$tabelle, $spalte, $ddl]) {
         if (DB_DRIVER === 'mysql') {
@@ -368,6 +369,28 @@ function sqlite_schema(): array
             user_id INTEGER NOT NULL,
             angezeigt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
         )",
+        "CREATE TABLE IF NOT EXISTS taxi_touren (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_id INTEGER DEFAULT NULL,
+            richtung TEXT NOT NULL DEFAULT 'hin',
+            slot_start TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'offen',
+            km REAL DEFAULT NULL,
+            kosten REAL DEFAULT NULL,
+            erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )",
+        "CREATE TABLE IF NOT EXISTS taxi_buchungen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tour_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            personen INTEGER NOT NULL DEFAULT 1,
+            preis REAL NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'gebucht',
+            storno_gebuehr REAL NOT NULL DEFAULT 0,
+            berechtigt_5050 INTEGER NOT NULL DEFAULT 0,
+            erstattet_5050 INTEGER NOT NULL DEFAULT 0,
+            erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )",
     ];
 }
 
@@ -638,6 +661,28 @@ function mysql_schema(): array
             aktion_id INT NOT NULL,
             user_id INT NOT NULL,
             angezeigt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS taxi_touren (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            event_id INT DEFAULT NULL,
+            richtung VARCHAR(8) NOT NULL DEFAULT 'hin',
+            slot_start DATETIME NOT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'offen',
+            km DOUBLE DEFAULT NULL,
+            kosten DOUBLE DEFAULT NULL,
+            erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS taxi_buchungen (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            tour_id INT NOT NULL,
+            user_id INT NOT NULL,
+            personen INT NOT NULL DEFAULT 1,
+            preis DOUBLE NOT NULL DEFAULT 0,
+            status VARCHAR(16) NOT NULL DEFAULT 'gebucht',
+            storno_gebuehr DOUBLE NOT NULL DEFAULT 0,
+            berechtigt_5050 INT NOT NULL DEFAULT 0,
+            erstattet_5050 INT NOT NULL DEFAULT 0,
+            erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     ];
 }

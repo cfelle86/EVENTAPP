@@ -795,3 +795,232 @@ function aktion_view_speichern(int $aktionId, int $userId): void
 {
     db()->prepare('INSERT INTO aktion_views (aktion_id, user_id, angezeigt_am) VALUES (?, ?, ?)')->execute([$aktionId, $userId, date('Y-m-d H:i:s')]);
 }
+
+/* ================= Partytaxi ================= */
+
+function taxi_settings(): array
+{
+    return [
+        'aktiv' => boerse_setting('taxi_aktiv', '0') === '1',
+        'hin_von' => boerse_setting('taxi_hin_von', '20:00'),
+        'hin_bis' => boerse_setting('taxi_hin_bis', '23:00'),
+        'rueck_von' => boerse_setting('taxi_rueck_von', '23:00'),
+        'rueck_bis' => boerse_setting('taxi_rueck_bis', '04:00'),
+        'slot_min' => max(15, min(120, (int)boerse_setting('taxi_slot_min', 30))),
+        'grund_taxi' => (float)boerse_setting('taxi_grund_taxi', 5.70),
+        'grund_bus' => (float)boerse_setting('taxi_grund_bus', 12.00),
+        'km_preis' => (float)boerse_setting('taxi_km_preis', 2.20),
+        'nachtzuschlag' => (float)boerse_setting('taxi_nachtzuschlag', 2.50),
+        'plaetze_taxi' => max(1, (int)boerse_setting('taxi_plaetze_taxi', 4)),
+        'plaetze_bus' => max(2, (int)boerse_setting('taxi_plaetze_bus', 8)),
+        'rundung' => boerse_setting('taxi_rundung', '50cent') === '5cent' ? 0.05 : 0.50,
+        'min_preis' => (float)boerse_setting('taxi_min_preis', 6.00),
+        'storno_frist_h' => max(0, (int)boerse_setting('taxi_storno_frist_h', 6)),
+        'storno_gebuehr' => (float)boerse_setting('taxi_storno_gebuehr', 5.00),
+        'min_teilnehmer' => max(1, (int)boerse_setting('taxi_min_teilnehmer', 5)),
+        'mindest_modus' => boerse_setting('taxi_mindest_modus', 'storno') === 'club' ? 'club' : 'storno',
+        'plz_liste' => trim((string)boerse_setting('taxi_plz_liste', '84164, 84160, 84168, 84171, 84172, 84177, 84180, 84184, 84186, 84189, 94405, 94419, 94424, 94428, 94431, 94436, 94437, 94439, 94454, 94469, 94481, 94486, 94491, 94496, 94499')),
+        'alter_min' => max(14, (int)boerse_setting('taxi_alter_min', 18)),
+        'alter_max' => min(99, (int)boerse_setting('taxi_alter_max', 27)),
+    ];
+}
+
+function taxi_5050_berechtigt(array $u, array $S = null): bool
+{
+    $S = $S ?: taxi_settings();
+    if (!(int)$u['taxi_5050']) return false;
+    $alter = (int)age($u['geburtsdatum']);
+    if ($alter < $S['alter_min'] || $alter > $S['alter_max']) return false;
+    $plz = trim((string)$u['plz']);
+    if ($plz === '') return false;
+    foreach (preg_split('/[\s,;]+/', $S['plz_liste']) as $ok) {
+        if ($ok !== '' && $ok === $plz) return true;
+    }
+    return false;
+}
+
+function taxi_slots(string $richtung, array $S): array
+{
+    $slots = [];
+    $von = $richtung === 'hin' ? $S['hin_von'] : $S['rueck_von'];
+    $bis = $richtung === 'hin' ? $S['hin_bis'] : $S['rueck_bis'];
+    $start = strtotime(date('Y-m-d ') . $von);
+    $ende = strtotime(date('Y-m-d ') . $bis);
+    if ($ende <= $start) $ende = strtotime(date('Y-m-d ') . $bis . ' +1 day');
+    for ($t = $start; $t < $ende; $t += $S['slot_min'] * 60) {
+        $slots[] = date('H:i', $t);
+    }
+    return $slots;
+}
+
+function taxi_route_km(array $punkte): array
+{
+    if (count($punkte) < 2) return [0.0, false];
+    $url = 'https://router.project-osrm.org/trip/v1/driving/' . implode(';', array_map(fn($p) => round((float)$p['lng'], 6) . ',' . round((float)$p['lat'], 6), $punkte)) . '?roundtrip=true&source=first';
+    $ctx = stream_context_create(['http' => ['timeout' => 4]]);
+    $raw = @file_get_contents($url, false, $ctx);
+    if ($raw !== false) {
+        $d = json_decode($raw, true);
+        if (($d['code'] ?? '') === 'Ok' && isset($d['trips'][0]['distance'])) {
+            return [round((float)$d['trips'][0]['distance'] / 1000, 1), true];
+        }
+    }
+    $rest = $punkte;
+    $aktuell = array_shift($rest);
+    $km = 0.0;
+    while ($rest) {
+        $best = null;
+        $bestD = PHP_FLOAT_MAX;
+        foreach ($rest as $i => $p) {
+            $d = haversine_km((float)$aktuell['lat'], (float)$aktuell['lng'], (float)$p['lat'], (float)$p['lng']);
+            if ($d < $bestD) { $bestD = $d; $best = $i; }
+        }
+        $km += $bestD;
+        $aktuell = $rest[$best];
+        unset($rest[$best]);
+        $rest = array_values($rest);
+    }
+    return [round($km * 1.3, 1), false];
+}
+
+function taxi_fahrkosten(float $km, int $plaetze, string $slotUhr, array $S): float
+{
+    $bus = $plaetze > $S['plaetze_taxi'];
+    $kosten = $bus ? $S['grund_bus'] : $S['grund_taxi'];
+    $kosten += $km * $S['km_preis'];
+    $h = (int)substr($slotUhr, 0, 2);
+    if ($h >= 23 || $h < 5) $kosten += $S['nachtzuschlag'];
+    return round($kosten, 2);
+}
+
+function taxi_tour_buchen(array $u, string $richtung, string $slotUhr, int $zusatz, array $S): array
+{
+    if (!$S['aktiv']) return ['ok' => false, 'msg' => 'Das Partytaxi ist gerade nicht aktiv.'];
+    if (!in_array($richtung, ['hin', 'rueck'], true)) return ['ok' => false, 'msg' => 'Ungültige Richtung.'];
+    if (!in_array($slotUhr, taxi_slots($richtung, $S), true)) return ['ok' => false, 'msg' => 'Ungültiger Zeitkorridor.'];
+    $zusatz = max(0, min(7, $zusatz));
+    $personen = 1 + $zusatz;
+    if ((float)$u['guthaben'] < $S['min_preis']) return ['ok' => false, 'msg' => 'Dein Guthaben reicht nicht (mindestens ' . money($S['min_preis']) . ' nötig). Lade zuerst auf.'];
+
+    $loc = event_location();
+    $tag = date('Y-m-d');
+    $slotStart = $tag . ' ' . $slotUhr . ':00';
+    if ($richtung === 'rueck' && $S['rueck_bis'] < $S['rueck_von'] && $slotUhr < '05:00') {
+        $slotStart = date('Y-m-d H:i:s', strtotime($slotStart . ' +1 day'));
+    }
+    $st = db()->prepare("SELECT * FROM taxi_touren WHERE richtung = ? AND slot_start = ? AND status IN ('offen','bestaetigt')");
+    $st->execute([$richtung, $slotStart]);
+    $tour = $st->fetch();
+    if (!$tour) {
+        db()->prepare('INSERT INTO taxi_touren (event_id, richtung, slot_start, status) VALUES (NULL, ?, ?, ?)')
+            ->execute([$richtung, $slotStart, 'offen']);
+        $tourId = (int)db()->lastInsertId();
+        $st = db()->prepare('SELECT * FROM taxi_touren WHERE id = ?');
+        $st->execute([$tourId]);
+        $tour = $st->fetch();
+    }
+
+    $buchungen = taxi_buchungen_fuer_tour((int)$tour['id']);
+    $plaetzeBelegt = array_sum(array_map(fn($b) => (int)$b['personen'], $buchungen));
+    $plaetzeMax = $plaetzeBelegt + $personen > $S['plaetze_taxi'] ? $S['plaetze_bus'] : $S['plaetze_taxi'];
+    if ($plaetzeBelegt + $personen > $S['plaetze_bus']) {
+        return ['ok' => false, 'msg' => 'Für diesen Korridor ist der Shuttle voll (' . $S['plaetze_bus'] . ' Plätze).'];
+    }
+
+    $punkte = [['lat' => $loc['lat'], 'lng' => $loc['lng']]];
+    foreach ($buchungen as $b) {
+        $punkte[] = ['lat' => (float)$b['lat'], 'lng' => (float)$b['lng']];
+    }
+    $punkte[] = ['lat' => (float)$u['lat'], 'lng' => (float)$u['lng']];
+    [$km, $echt] = taxi_route_km($punkte);
+    $kosten = taxi_fahrkosten($km, $plaetzeMax, $slotUhr, $S);
+
+    $plaetzeNeu = $plaetzeBelegt + $personen;
+    $proSitz = max($S['min_preis'], ceil(($kosten / $plaetzeNeu) / $S['rundung']) * $S['rundung']);
+    $preis = round($proSitz * $personen, 2);
+
+    $berechtigt = taxi_5050_berechtigt($u, $S) ? 1 : 0;
+
+    db()->prepare('UPDATE taxi_touren SET km = ?, kosten = ? WHERE id = ?')->execute([$km, $kosten, (int)$tour['id']]);
+    db()->prepare('INSERT INTO taxi_buchungen (tour_id, user_id, personen, preis, status, berechtigt_5050) VALUES (?, ?, ?, ?, ?, ?)')
+        ->execute([(int)$tour['id'], (int)$u['id'], $personen, $preis, 'gebucht', $berechtigt]);
+    adjust_balance((int)$u['id'], -$preis, 'taxi_reserviert', 'Partytaxi ' . ($richtung === 'hin' ? 'Hinfahrt' : 'Rückfahrt') . ' ' . $slotUhr . ' (' . ($echt ? 'Route' : 'Schätzung') . ')');
+
+    $preisKontext = $plaetzeBelegt > 0 ? ' Preis kann sich durch spätere Mitfahrer nur verringern.' : ' Voraussichtlicher Preis \u2013 er kann sich bei mehr Mitfahrern nur verringern.';
+    return ['ok' => true, 'msg' => '🚕 Gebucht: ' . ($richtung === 'hin' ? 'Hinfahrt' : 'Rückfahrt') . ' ' . $slotUhr . ' Uhr für ' . $personen . ' Person(en) \u2013 ' . money($preis) . ' reserviert.' . ($berechtigt ? ' 50/50-Berechtigung erkannt: nach der Fahrt bekommst du 50 % zurück (nach Bestätigung).' : '') . $preisKontext];
+}
+
+function taxi_buchungen_fuer_tour(int $tourId): array
+{
+    $st = db()->prepare("SELECT b.*, u.vorname, u.nachname, u.username, u.plz, u.ort, u.lat, u.lng
+        FROM taxi_buchungen b JOIN users u ON u.id = b.user_id
+        WHERE b.tour_id = ? AND b.status IN ('gebucht','abgerechnet') ORDER BY b.id ASC");
+    $st->execute([$tourId]);
+    return $st->fetchAll();
+}
+
+function taxi_preise_aktualisieren(int $tourId, array $S = null): void
+{
+    $S = $S ?: taxi_settings();
+    $st = db()->prepare("SELECT * FROM taxi_touren WHERE id = ? AND status IN ('offen','bestaetigt')");
+    $st->execute([$tourId]);
+    $tour = $st->fetch();
+    if (!$tour) return;
+    $buchungen = taxi_buchungen_fuer_tour($tourId);
+    if (!$buchungen) return;
+    $loc = event_location();
+    $plaetze = array_sum(array_map(fn($b) => (int)$b['personen'], $buchungen));
+    $punkte = [['lat' => $loc['lat'], 'lng' => $loc['lng']]];
+    foreach ($buchungen as $b) {
+        $punkte[] = ['lat' => (float)$b['lat'], 'lng' => (float)$b['lng']];
+    }
+    [$km, $echt] = taxi_route_km($punkte);
+    $kosten = taxi_fahrkosten($km, $plaetze > $S['plaetze_taxi'] ? $plaetze : min($plaetze, $S['plaetze_taxi']), date('H:i', strtotime((string)$tour['slot_start'])), $S);
+    db()->prepare('UPDATE taxi_touren SET km = ?, kosten = ? WHERE id = ?')->execute([$km, $kosten, $tourId]);
+    $proSitz = max($S['min_preis'], ceil(($kosten / $plaetze) / $S['rundung']) * $S['rundung']);
+    foreach ($buchungen as $b) {
+        $neu = round($proSitz * (int)$b['personen'], 2);
+        if ($neu < (float)$b['preis'] - 0.004) {
+            $diff = round((float)$b['preis'] - $neu, 2);
+            adjust_balance((int)$b['user_id'], $diff, 'taxi_erstattung', 'Preis-Verringerung Partytaxi-Tour #' . $tourId . ' (neue Mitfahrer)');
+            db()->prepare('UPDATE taxi_buchungen SET preis = ? WHERE id = ?')->execute([$neu, (int)$b['id']]);
+        }
+    }
+}
+
+function taxi_buchung_stornieren(int $buchungId, int $userId, array $S = null): array
+{
+    $S = $S ?: taxi_settings();
+    $st = db()->prepare("SELECT b.*, t.slot_start, t.richtung, t.status AS tour_status FROM taxi_buchungen b JOIN taxi_touren t ON t.id = b.tour_id WHERE b.id = ? AND b.user_id = ? AND b.status = 'gebucht'");
+    $st->execute([$buchungId, $userId]);
+    $b = $st->fetch();
+    if (!$b) return ['ok' => false, 'msg' => 'Buchung nicht gefunden oder bereits storniert.'];
+    if ($b['tour_status'] === 'abgerechnet') return ['ok' => false, 'msg' => 'Die Tour ist bereits abgerechnet \u2013 Storno nicht mehr möglich.'];
+
+    $frist = strtotime((string)$b['slot_start']) - $S['storno_frist_h'] * 3600;
+    $gebuhr = time() < $frist ? 0.0 : $S['storno_gebuehr'];
+    $rueck = max(0.0, round((float)$b['preis'] - $gebuhr, 2));
+    db()->prepare("UPDATE taxi_buchungen SET status = 'storniert', storno_gebuehr = ? WHERE id = ?")->execute([$gebuhr, $buchungId]);
+    if ($rueck > 0) {
+        adjust_balance((int)$b['user_id'], $rueck, 'taxi_storno', 'Storno Partytaxi (Gebühr ' . money($gebuhr) . ')');
+    }
+    taxi_preise_aktualisieren((int)$b['tour_id'], $S);
+    return ['ok' => true, 'msg' => $gebuhr > 0
+        ? 'Storno innerhalb der Frist versäumt: ' . money($gebuhr) . ' Gebühr, ' . money($rueck) . ' zurückgebucht.'
+        : 'Kostenlos storniert: ' . money($rueck) . ' zurück auf dein Konto.'];
+}
+
+function taxi_5050_erstattung(int $buchungId, array $S = null): array
+{
+    $S = $S ?: taxi_settings();
+    $st = db()->prepare("SELECT b.* FROM taxi_buchungen b WHERE b.id = ? AND b.status IN ('gebucht','abgerechnet')");
+    $st->execute([$buchungId]);
+    $b = $st->fetch();
+    if (!$b) return ['ok' => false, 'msg' => 'Buchung nicht gefunden.'];
+    if (!(int)$b['berechtigt_5050']) return ['ok' => false, 'msg' => 'Keine 50/50-Berechtigung hinterlegt.'];
+    if ((int)$b['erstattet_5050']) return ['ok' => false, 'msg' => '50/50 bereits erstattet.'];
+    $rueck = round((float)$b['preis'] / 2, 2);
+    db()->prepare('UPDATE taxi_buchungen SET erstattet_5050 = 1 WHERE id = ?')->execute([$buchungId]);
+    adjust_balance((int)$b['user_id'], $rueck, 'taxi_5050', '50/50-Taxi-Erstattung (Landkreis)');
+    return ['ok' => true, 'msg' => '50 % (' . money($rueck) . ') auf das Konto erstattet.'];
+}
