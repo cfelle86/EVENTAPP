@@ -253,6 +253,27 @@ switch ($action) {
         json_out(['ok' => true]);
     }
 
+    case 'delete_offer': {
+        $offerId = (int)($_POST['offer_id'] ?? 0);
+        $st = $db->prepare('SELECT * FROM ride_offers WHERE id = ?');
+        $st->execute([$offerId]);
+        $offer = $st->fetch();
+        if (!$offer) {
+            json_out(['ok' => false, 'error' => 'Angebot nicht gefunden.']);
+        }
+        if ((int)$offer['user_id'] !== $meId) {
+            json_out(['ok' => false, 'error' => 'Nicht dein Angebot.']);
+        }
+        $st = $db->prepare("SELECT COUNT(*) AS c FROM rides WHERE offer_id = ? AND status IN ('reserviert', 'unterwegs')");
+        $st->execute([$offerId]);
+        if ((int)$st->fetch()['c'] > 0) {
+            json_out(['ok' => false, 'error' => 'Für dieses Angebot läuft noch eine Fahrt – Löschen nicht möglich.']);
+        }
+        $db->prepare("DELETE FROM bids WHERE offer_id = ? AND status = 'offen'")->execute([$offerId]);
+        $db->prepare('DELETE FROM ride_offers WHERE id = ?')->execute([$offerId]);
+        json_out(['ok' => true]);
+    }
+
     case 'accept_bid': {
         $bidId = (int)($_POST['bid_id'] ?? 0);
         $st = $db->prepare('SELECT b.*, o.id AS oid, o.user_id AS fahrer_id FROM bids b JOIN ride_offers o ON o.id = b.offer_id WHERE b.id = ?');

@@ -361,6 +361,7 @@ function openBidModal(offerId) {
             html += '</div>';
         });
         html += '<p class="muted">Bei Annahme wird das Gebot vom Guthaben des Bieters reserviert und nach Scan 2 dir gutgeschrieben.</p>';
+        html += '<div style="height:10px"></div><button class="btn danger" style="width:100%" onclick="deleteOffer(' + o.id + ')">🗑 Angebot & gelben Streifen löschen</button>';
     } else {
         const mine = o.bids.find(b => b.mine);
         html += '<p>Dein Guthaben: <strong>' + euro(DATA.me.guthaben) + '</strong>'
@@ -373,6 +374,12 @@ function openBidModal(offerId) {
     }
     c.innerHTML = html;
     openModal('bid-modal');
+}
+
+async function deleteOffer(id) {
+    if (!confirm('Angebot wirklich löschen? Der gelbe Streifen verschwindet von der Karte, offene Gebote werden entfernt.')) return;
+    const j = await api({ action: 'delete_offer', offer_id: id });
+    if (j.ok) { toast('Angebot gelöscht.'); closeModals(); loadData(); } else toast(j.error, true);
 }
 
 async function placeBid(amount) {
