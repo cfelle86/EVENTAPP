@@ -28,8 +28,25 @@ function lade_aktion(int $id): ?array
 function ziehe_fragen(array $a): array
 {
     quiz_fragen_seed_300();
-    $st = db()->prepare("SELECT * FROM quiz_fragen WHERE aktiv = 1 AND (aktion_id = ? OR aktion_id IS NULL) AND (thema = ? OR thema = 'gemischt') ORDER BY RANDOM() LIMIT ?");
-    $st->execute([(int)$a['id'], $a['thema'], (int)$a['fragen_anzahl']]);
+    $thema = trim((string)$a['thema']);
+    $limit = max(1, (int)$a['fragen_anzahl']);
+    $aktion = (int)$a['id'];
+    if ($thema !== '' && $thema !== 'gemischt') {
+        $st = db()->prepare('SELECT * FROM quiz_fragen WHERE aktiv = 1 AND (aktion_id = ? OR aktion_id IS NULL) AND thema = ? ORDER BY RANDOM() LIMIT ?');
+        $st->execute([$aktion, $thema, $limit]);
+        $rows = $st->fetchAll();
+        if ($rows) {
+            return $rows;
+        }
+    }
+    $st = db()->prepare('SELECT * FROM quiz_fragen WHERE aktiv = 1 AND (aktion_id = ? OR aktion_id IS NULL) ORDER BY RANDOM() LIMIT ?');
+    $st->execute([$aktion, $limit]);
+    $rows = $st->fetchAll();
+    if ($rows) {
+        return $rows;
+    }
+    $st = db()->prepare('SELECT * FROM quiz_fragen WHERE aktiv = 1 ORDER BY RANDOM() LIMIT ?');
+    $st->execute([$limit]);
     return $st->fetchAll();
 }
 
