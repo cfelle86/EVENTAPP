@@ -52,6 +52,7 @@ function ensure_columns(PDO $pdo): void
         ['users', 'gold_bis', DB_DRIVER === 'mysql' ? 'DATETIME DEFAULT NULL' : 'TEXT DEFAULT NULL'],
         ['users', 'invite_code', DB_DRIVER === 'mysql' ? 'VARCHAR(64) DEFAULT NULL' : 'TEXT DEFAULT NULL'],
         ['users', 'eingeladen_von', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
+        ['users', 'herz_nummer', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
     ];
     foreach ($spalten as [$tabelle, $spalte, $ddl]) {
         if (DB_DRIVER === 'mysql') {
@@ -424,6 +425,28 @@ function sqlite_schema(): array
             erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
             geoeffnet_am TEXT DEFAULT NULL
         )",
+        "CREATE TABLE IF NOT EXISTS herz_vorschlaege (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            text TEXT NOT NULL
+        )",
+        "CREATE TABLE IF NOT EXISTS herz_vorschlag_genutzt (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            vorschlag_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            genutzt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )",
+        "CREATE TABLE IF NOT EXISTS herz_nachrichten (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            ziel_nummer INTEGER NOT NULL,
+            art TEXT NOT NULL DEFAULT 'suche',
+            text TEXT NOT NULL,
+            preis REAL NOT NULL DEFAULT 0,
+            eigene_nummer INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'freigegeben',
+            erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+            gezeigt_am TEXT DEFAULT NULL
+        )",
     ];
 }
 
@@ -736,6 +759,28 @@ function mysql_schema(): array
             info VARCHAR(255) DEFAULT NULL,
             erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             geoeffnet_am DATETIME DEFAULT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS herz_vorschlaege (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            text TEXT NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS herz_vorschlag_genutzt (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            vorschlag_id INT NOT NULL,
+            user_id INT NOT NULL,
+            genutzt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS herz_nachrichten (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            ziel_nummer INT NOT NULL,
+            art VARCHAR(16) NOT NULL DEFAULT 'suche',
+            text TEXT NOT NULL,
+            preis DOUBLE NOT NULL DEFAULT 0,
+            eigene_nummer INT NOT NULL DEFAULT 0,
+            status VARCHAR(16) NOT NULL DEFAULT 'freigegeben',
+            erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            gezeigt_am DATETIME DEFAULT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     ];
 }

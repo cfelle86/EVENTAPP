@@ -185,6 +185,12 @@ include __DIR__ . '/header.php';
         <p class="muted">Gemeinsam im Taxi/Bus-Shuttle zur Party und zurück – 30-Minuten-Korridore wählen, Route wird automatisch geplant. Landkreis: 50 % Erstattung mit 50/50-Taxi.</p>
     </a>
     <?php endif; ?>
+    <?php if (herz_settings()['aktiv']): ?>
+    <a class="card" href="herzblatt.php" style="text-decoration:none;color:inherit">
+        <h3>💘 Herzblatt-Live</h3>
+        <p class="muted">Single-Party-Spiel: Schreib mit deiner Herz-Nummer eine Nachricht an die Leinwand im Saal – wer meldet sich?</p>
+    </a>
+    <?php endif; ?>
 </div>
 
 <?php include __DIR__ . '/footer.php'; ?>

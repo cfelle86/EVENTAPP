@@ -1005,3 +1005,33 @@ body.gold-modus .topbar {
 .geschenk-karte-box {
     border: 1px solid rgba(255, 215, 0, .5);
 }
+
+/* ===== Herzblatt / Single-Party ===== */
+
+.herz-preis-box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: linear-gradient(135deg, rgba(255, 45, 120, .12), rgba(255, 45, 120, .04));
+    border: 1px solid rgba(255, 45, 120, .4);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    margin: 12px 0;
+}
+
+.herz-preis-box strong {
+    color: #ff7bac;
+    font-size: 20px;
+}
+
+textarea#herz-text {
+    width: 100%;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    padding: 12px;
+    font-family: inherit;
+    font-size: 15px;
+    resize: vertical;
+}

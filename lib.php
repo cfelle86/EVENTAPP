@@ -1316,3 +1316,136 @@ function bonus_invite_code(array $u): string
     db()->prepare('UPDATE users SET invite_code = ? WHERE id = ?')->execute([$code, (int)$u['id']]);
     return $code;
 }
+
+function herz_settings(): array
+{
+    return [
+        'aktiv' => boerse_setting('hb_aktiv', '0') === '1',
+        'num_min' => max(100, min(9999, (int)boerse_setting('hb_num_min', 200))),
+        'num_max' => max(100, min(9999, (int)boerse_setting('hb_num_max', 500))),
+        'preis' => max(0, (float)boerse_setting('hb_preis', 0.5)),
+        'dynamisch' => boerse_setting('hb_dynamisch', '1') === '1',
+        'max_preis' => max(0, (float)boerse_setting('hb_max_preis', 2.0)),
+        'text_max' => max(40, min(500, (int)boerse_setting('hb_text_max', 160))),
+        'beamer_sek' => max(4, min(60, (int)boerse_setting('hb_beamer_sek', 8))),
+        'moderation' => boerse_setting('hb_moderation', '1') === '1',
+        'preis_fenster_min' => max(3, min(60, (int)boerse_setting('hb_preis_fenster_min', 10))),
+    ];
+}
+
+function herz_seed_vorschlaege(): void
+{
+    $c = (int)db()->query('SELECT COUNT(*) AS c FROM herz_vorschlaege')->fetch()['c'];
+    if ($c > 0) return;
+    if (!is_file(__DIR__ . '/herz_vorschlaege.php')) return;
+    $liste = require __DIR__ . '/herz_vorschlaege.php';
+    $st = db()->prepare('INSERT INTO herz_vorschlaege (text) VALUES (?)');
+    foreach ($liste as $t) {
+        $st->execute([(string)$t]);
+    }
+}
+
+function herz_nummer(array $u, ?array $S = null): int
+{
+    $S = $S ?: herz_settings();
+    if (!empty($u['herz_nummer']) && (int)$u['herz_nummer'] >= $S['num_min'] && (int)$u['herz_nummer'] <= $S['num_max']) {
+        return (int)$u['herz_nummer'];
+    }
+    $st = db()->prepare('SELECT DISTINCT herz_nummer FROM users WHERE herz_nummer IS NOT NULL AND herz_nummer BETWEEN ? AND ?');
+    $st->execute([$S['num_min'], $S['num_max']]);
+    $vergeben = [];
+    foreach ($st->fetchAll() as $r) {
+        $vergeben[(int)$r['herz_nummer']] = true;
+    }
+    $frei = [];
+    for ($n = $S['num_min']; $n <= $S['num_max']; $n++) {
+        if (!isset($vergeben[$n])) $frei[] = $n;
+    }
+    if (!$frei) return 0;
+    $neu = $frei[array_rand($frei)];
+    db()->prepare('UPDATE users SET herz_nummer = ? WHERE id = ? AND herz_nummer IS NULL')->execute([$neu, (int)$u['id']]);
+    return $neu;
+}
+
+function herz_aktueller_preis(?array $S = null): float
+{
+    $S = $S ?: herz_settings();
+    if (!$S['dynamisch']) return round($S['preis'], 2);
+    $st = db()->prepare('SELECT COUNT(*) AS c FROM herz_nachrichten WHERE erstellt_am >= ?');
+    $st->execute([date('Y-m-d H:i:s', strtotime('-' . $S['preis_fenster_min'] . ' minutes'))]);
+    $n = (int)$st->fetch()['c'];
+    if ($n === 0) return 0.0;
+    return round(min($S['max_preis'], $S['preis'] * (1 + 0.5 * ($n - 1))), 2);
+}
+
+function herz_vorschlag_fuer(int $userId): ?array
+{
+    herz_seed_vorschlaege();
+    $st = db()->prepare('SELECT v.id, v.text FROM herz_vorschlaege v
+        WHERE v.id NOT IN (SELECT g.vorschlag_id FROM herz_vorschlag_genutzt g WHERE g.user_id = ?)
+        ORDER BY RANDOM() LIMIT 1');
+    $st->execute([$userId]);
+    $r = $st->fetch();
+    if (!$r) return null;
+    db()->prepare('INSERT INTO herz_vorschlag_genutzt (vorschlag_id, user_id) VALUES (?, ?)')->execute([(int)$r['id'], $userId]);
+    return ['id' => (int)$r['id'], 'text' => (string)$r['text']];
+}
+
+function herz_nachricht_senden(array $u, int $zielNummer, string $art, string $text, bool $eigeneNummer, float $preisBestaetigt, ?array $S = null): array
+{
+    $S = $S ?: herz_settings();
+    if (!$S['aktiv']) return ['ok' => false, 'msg' => 'Herzblatt ist gerade nicht aktiv.'];
+    $text = trim($text);
+    if ($text === '') return ['ok' => false, 'msg' => 'Bitte eine Nachricht schreiben.'];
+    if (mb_strlen($text) > $S['text_max']) return ['ok' => false, 'msg' => 'Zu lang – maximal ' . $S['text_max'] . ' Zeichen.'];
+    if ($zielNummer < $S['num_min'] || $zielNummer > $S['num_max']) return ['ok' => false, 'msg' => 'Herz-Nummer muss zwischen ' . $S['num_min'] . ' und ' . $S['num_max'] . ' liegen.'];
+    if ((int)$u['herz_nummer'] === $zielNummer) return ['ok' => false, 'msg' => 'Das ist deine eigene Nummer – dich selbst anzuschreiben ist sehr ehrlich, aber sinnfrei.'];
+    $preis = herz_aktueller_preis($S);
+    if (round($preis, 2) !== round($preisBestaetigt, 2)) {
+        return ['ok' => false, 'msg' => 'Der Preis hat sich gerade geändert: jetzt ' . money($preis) . ' – bitte neu bestätigen.', 'preis' => $preis];
+    }
+    if ((float)$u['guthaben'] < $preis) {
+        return ['ok' => false, 'msg' => 'Dein Guthaben (' . money((float)$u['guthaben']) . ') reicht nicht – die Nachricht kostet ' . money($preis) . '.'];
+    }
+    $art = in_array($art, ['suche', 'biete', 'gruss'], true) ? $art : 'gruss';
+    $status = $S['moderation'] ? 'wartet' : 'freigegeben';
+    adjust_balance((int)$u['id'], -$preis, 'herzblatt', 'Herzblatt-Nachricht an ❤️ #' . $zielNummer);
+    db()->prepare('INSERT INTO herz_nachrichten (user_id, ziel_nummer, art, text, preis, eigene_nummer, status) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        ->execute([(int)$u['id'], $zielNummer, $art, $text, $preis, $eigeneNummer ? 1 : 0, $status]);
+    return ['ok' => true, 'msg' => $S['moderation'] ? '💌 Nachricht eingereicht – sie erscheint nach kurzer Prüfung auf dem Beamer.' : '💌 Nachricht ist auf dem Beamer!'];
+}
+
+function herz_feed(int $limit = 5): array
+{
+    $st = db()->prepare("SELECT n.*, u.geschlecht, u.geburtsdatum, u.username FROM herz_nachrichten n JOIN users u ON u.id = n.user_id WHERE n.status = 'freigegeben' ORDER BY n.id ASC LIMIT " . max(1, $limit));
+    $st->execute();
+    $rows = $st->fetchAll();
+    if (!$rows) return [];
+    $out = [];
+    foreach ($rows as $n) {
+        $von = gender_age($n);
+        if ((int)$n['eigene_nummer'] === 1 && !empty($n['herz_nummer'])) {
+            $von .= ' ❤️#' . (int)$n['herz_nummer'];
+        }
+        $praefix = $n['art'] === 'suche' ? 'sucht' : ($n['art'] === 'biete' ? 'bietet sich an' : 'grüßt');
+        $out[] = [
+            'id' => (int)$n['id'],
+            'von' => $von,
+            'praefix' => $praefix,
+            'ziel' => '❤️#' . (int)$n['ziel_nummer'],
+            'text' => (string)$n['text'],
+        ];
+    }
+    $ids = array_map(fn($o) => $o['id'], $out);
+    db()->prepare("UPDATE herz_nachrichten SET status = 'gezeigt', gezeigt_am = ? WHERE id IN (" . implode(',', $ids) . ")")
+        ->execute([date('Y-m-d H:i:s')]);
+    return $out;
+}
+
+function herz_stats(): array
+{
+    $gesamt = (int)db()->query('SELECT COUNT(*) AS c FROM herz_nachrichten')->fetch()['c'];
+    $umsatz = (float)db()->query('SELECT COALESCE(SUM(preis), 0) AS s FROM herz_nachrichten')->fetch()['s'];
+    $wartend = (int)db()->query("SELECT COUNT(*) AS c FROM herz_nachrichten WHERE status = 'wartet'")->fetch()['c'];
+    return ['gesamt' => $gesamt, 'umsatz' => $umsatz, 'wartend' => $wartend];
+}
