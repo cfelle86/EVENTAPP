@@ -1,6 +1,16 @@
 <?php
 require_once __DIR__ . '/lib.php';
 
+if (!function_exists('rad_settings')) {
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<div style="font-family:sans-serif;background:#0e1017;color:#fff;min-height:100vh;padding:40px">';
+    echo '<h2>⚠️ Glücksrad: lib.php ist nicht aktuell</h2>';
+    echo '<p>Auf dem Server fehlt die Funktion rad_settings() – die lib.php dort ist eine ältere Version.</p>';
+    echo '<p>Bitte die <strong>lib.php aus dem aktuellen EVENTAPP.zip</strong> hochladen und dann die Seite mit Strg+F5 neu laden.</p>';
+    echo '<p>Diagnose: <a style="color:#9f7bff" href="check.php">check.php öffnen</a></p></div>';
+    exit;
+}
+
 $pageTitle = 'Gästeliste gewinnen';
 $base = '';
 $activePage = 'gaesteliste';
@@ -12,19 +22,34 @@ $grund = '';
 $streak = 0;
 $sperre = null;
 $gewinne = [];
+$radDbFehler = '';
 if ($u) {
-    [$darf, $grund] = rad_darf_drehen($u, $S);
-    $streak = rad_streak((int)$u['id']);
-    $sperre = rad_sperre_bis((int)$u['id']);
-    $st = db()->prepare("SELECT id, titel, code, verfaellt_am FROM gewinne WHERE user_id = ? AND art = 'freikarte' AND status = 'offen' AND code LIKE 'MFR-FREE:%' ORDER BY id DESC LIMIT 10");
-    $st->execute([(int)$u['id']]);
-    $gewinne = $st->fetchAll();
+    try {
+        [$darf, $grund] = rad_darf_drehen($u, $S);
+        $streak = rad_streak((int)$u['id']);
+        $sperre = rad_sperre_bis((int)$u['id']);
+        $st = db()->prepare("SELECT id, titel, code, verfaellt_am FROM gewinne WHERE user_id = ? AND art = 'freikarte' AND status = 'offen' AND code LIKE 'MFR-FREE:%' ORDER BY id DESC LIMIT 10");
+        $st->execute([(int)$u['id']]);
+        $gewinne = $st->fetchAll();
+    } catch (Throwable $e) {
+        $radDbFehler = $e->getMessage();
+        $darf = false;
+        $grund = 'Datenbank noch nicht bereit.';
+    }
 }
 ?>
 <div class="page-head">
     <h1>🎟️ Gästelisten Platz gewinnen</h1>
     <p class="muted">Klick halten, mit einem Ruck nach unten ziehen und loslassen: Der Ball entscheidet, ob du auf die Gästeliste rückst. Blaues Feld = Gewonnen, rotes Feld = Joker (nochmal drehen).</p>
 </div>
+
+<?php if ($radDbFehler): ?>
+<div class="card">
+    <div class="rad-sperrbox">⚠️ Datenbank-Fehler im Glücksrad</div>
+    <p class="muted" style="word-break:break-all"><?= h($radDbFehler) ?></p>
+    <p class="muted">Meist fehlt die Tabelle <strong>rad_drehungen</strong>: Bitte die aktuelle <strong>db.php</strong> hochladen und dann <a href="check.php">check.php</a> öffnen – sie legt fehlende Tabellen automatisch an.</p>
+</div>
+<?php endif; ?>
 
 <?php if (!$u): ?>
     <div class="card">
@@ -98,7 +123,8 @@ window.RAD_WIDERSTAND = <?= (float)$S['widerstand'] ?>;
 window.RAD_SPERR_BIS = <?= $sperre ? "'" . h((string)$sperre) . "'" : 'null' ?>;
 window.addEventListener('error', function (e) {
     var h = document.getElementById('rad-ladehinweis');
-    if (h && !h.hidden) {
+    if (h) {
+        h.hidden = false;
         h.innerHTML = '⚠️ Fehler im Rad-Skript: ' + (e.message || 'unbekannt') + '<br><span class="muted">Bitte neue gaesteliste.js hochladen und Cache leeren (Strg+F5).</span>';
     }
 });

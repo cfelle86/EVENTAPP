@@ -5,7 +5,13 @@
     var $ = function (id) { return document.getElementById(id); };
     var ladeHinweis = $('rad-ladehinweis');
     if (ladeHinweis) ladeHinweis.hidden = true;
-    if (!canvas) return;
+    if (!canvas) {
+        if (ladeHinweis) {
+            ladeHinweis.hidden = false;
+            ladeHinweis.innerHTML = '⚠️ Rad-Fläche (Canvas) nicht gefunden – die gaesteliste.php auf dem Server ist eine ältere Version. Bitte neu hochladen und Strg+F5 drücken.';
+        }
+        return;
+    }
     var ctx = canvas.getContext('2d');
     if (!ctx) {
         if (ladeHinweis) {

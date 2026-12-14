@@ -6,6 +6,38 @@ echo '<h1>🔧 Mitfahr-Radar Diagnose</h1>';
 echo '<p style="font-family:monospace;background:#f4f4f4;padding:4px 8px;display:inline-block">PHP-Version: ' . PHP_VERSION . '</p><br>';
 echo '<p style="font-family:monospace;background:#fff3cd;padding:4px 8px;display:inline-block"><b>Skript-Stand: ' . (defined('APP_BUILD') ? APP_BUILD : 'UNBEKANNT (config.php ist alt!)') . '</b> &middot; db.php auf Server vom: ' . date('d.m.Y H:i:s', @filemtime(__DIR__ . '/db.php') ?: 0) . '</p>';
 
+$radDateien = [
+    'gaesteliste.php' => 'Glücksrad-Seite',
+    'gaesteliste.js' => 'Glücksrad-Skript (Physik)',
+    'api_gaesteliste.php' => 'Glücksrad-API',
+    'admin/gaesteliste.php' => 'Glücksrad-Backend',
+    'lib.php' => 'Bibliothek (Rad-Funktionen)',
+    'db.php' => 'Datenbank-Schema',
+    'quiz_fragen_300.php' => '300 Quizfragen',
+    'api_spiel.php' => 'Aktions-API (Quiz-Fix)',
+    'style.css' => 'Styles',
+    'config.php' => 'Konfiguration',
+];
+echo '<h3>📄 Dateien auf dem Server</h3>';
+echo '<table style="font-family:monospace;font-size:13px;border-collapse:collapse">';
+foreach ($radDateien as $datei => $zweck) {
+    $pfad = __DIR__ . '/' . $datei;
+    if (is_file($pfad)) {
+        $alter = date('d.m. H:i', (int)@filemtime($pfad));
+        echo '<tr><td style="padding:2px 10px;color:#0a7a0a">✅ ' . htmlspecialchars($datei) . '</td><td style="color:#666">' . htmlspecialchars($zweck) . ' · Stand ' . $alter . '</td></tr>';
+    } else {
+        echo '<tr><td style="padding:2px 10px;color:#b00;font-weight:bold">❌ FEHLT: ' . htmlspecialchars($datei) . '</td><td style="color:#666">' . htmlspecialchars($zweck) . '</td></tr>';
+    }
+}
+echo '</table>';
+
+echo '<h3>🎡 Rad-Funktionen in lib.php</h3>';
+foreach (['rad_settings', 'rad_darf_drehen', 'rad_buche_drehung', 'quiz_fragen_seed_300', 'play_settings'] as $fn) {
+    echo is_callable($fn) || function_exists($fn)
+        ? '<p style="font-family:monospace;color:#0a7a0a;margin:2px 0">✅ ' . $fn . '() vorhanden</p>'
+        : '<p style="font-family:monospace;color:#b00;margin:2px 0">❌ ' . $fn . '() FEHLT – lib.php ist alt!</p>';
+}
+
 function diag(string $titel, callable $fn): void
 {
     echo '<h3>' . htmlspecialchars($titel) . '</h3>';
