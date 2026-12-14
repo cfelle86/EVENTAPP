@@ -27,7 +27,8 @@
 
     var cw = canvas.width, chh = canvas.height;
     var cx = cw / 2, cy = chh / 2;
-    var R = Math.min(cw, chh) * 0.45;
+    var R0 = Math.min(cw, chh) * 0.45;
+    var R = R0;
     var rInner = 0.40 * R;
     var rPeg = 0.93 * R;
     var pegRadius = 0.018 * R;
@@ -57,22 +58,36 @@
         return '';
     }
 
+    function radiusSkalierung() {
+        var s = parseFloat(window.RAD_RADIUS);
+        if (window.RAD_TEST && window.RAD_RADIUS_LIVE) s = parseFloat(window.RAD_RADIUS_LIVE);
+        if (isNaN(s) || s < 0) s = 0;
+        return Math.min(20, Math.max(0, s)) / 100;
+    }
     var BALL_SCALE = Math.min(2, Math.max(1, parseFloat(window.RAD_BALL || '1.8') || 1.8));
     var ballRadius = BALL_STANDARD * BALL_SCALE;
     var trackR = rPeg - ballRadius - pegRadius;
     function frischeBallGroesse() {
+        var skal = radiusSkalierung();
+        R = Math.min(R0 * (1 + skal), Math.min(cw, chh) / 2 - 2);
+        rInner = 0.40 * R;
+        rPeg = 0.93 * R;
+        pegRadius = 0.018 * R;
+        BOGEN_LAENGE = twoPi * 0.90 * R / SEG_COUNT;
+        BALL_STANDARD = BOGEN_LAENGE / 2;
         var s = BALL_SCALE;
         if (window.RAD_TEST && window.RAD_BALL_LIVE) {
             s = Math.min(2, Math.max(1, parseFloat(window.RAD_BALL_LIVE) || BALL_SCALE));
         }
         ballRadius = BALL_STANDARD * s;
         trackR = rPeg - ballRadius - pegRadius;
+        mitteFont = '600 ' + Math.round(R * 0.07) + 'px sans-serif';
     }
     function auslaufWiderstand() {
         var a = parseFloat(window.RAD_AUSLAUF_W);
         if (window.RAD_TEST && window.RAD_AUSLAUF_W_LIVE) a = parseFloat(window.RAD_AUSLAUF_W_LIVE);
         if (isNaN(a) || a <= 0) a = 1;
-        return Math.min(3, Math.max(0.2, a));
+        return Math.min(3, Math.max(0.05, a));
     }
     function elastizitaet() {
         var e = parseFloat(window.RAD_ELAST);
@@ -192,9 +207,10 @@
     var radCanvas = document.createElement('canvas');
     radCanvas.width = cw; radCanvas.height = chh;
     var rctx = radCanvas.getContext('2d');
-    var labelFont = '700 ' + Math.max(10, Math.round(R * 0.055)) + 'px sans-serif';
     var mitteFont = '600 ' + Math.round(R * 0.07) + 'px sans-serif';
+    var radGebautSkal = -1;
     function baueRad() {
+        var labelFont = '700 ' + Math.max(10, Math.round(R * 0.055)) + 'px sans-serif';
         rctx.clearRect(0, 0, cw, chh);
         rctx.save();
         rctx.translate(cx, cy);
@@ -233,11 +249,13 @@
             rctx.stroke();
         }
         rctx.restore();
+        radGebautSkal = radiusSkalierung();
     }
     baueRad();
 
     function zeichne() {
         frischeBallGroesse();
+        if (radGebautSkal !== radiusSkalierung()) baueRad();
         ctx.clearRect(0, 0, cw, chh);
         ctx.save();
         ctx.translate(cx, cy);

@@ -15,7 +15,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         set_setting('rad_ball_groesse', (string)max(1, min(2, (float)($_POST['ball_groesse'] ?? 1.8))));
         set_setting('rad_grav', (string)max(1, min(10, (float)($_POST['grav'] ?? 4.2))));
         set_setting('rad_start_widerstand', (string)max(0.2, min(3, (float)($_POST['start_widerstand'] ?? 1))));
-        set_setting('rad_auslauf_widerstand', (string)max(0.2, min(3.0, (float)($_POST['auslauf_widerstand'] ?? 1))));
+        set_setting('rad_auslauf_widerstand', (string)max(0.05, min(3.0, (float)($_POST['auslauf_widerstand'] ?? 0.05))));
+        set_setting('rad_radius', (string)max(0, min(20, (float)($_POST['radius'] ?? 0))));
         set_setting('rad_elast', (string)max(0.2, min(2.0, (float)($_POST['elast'] ?? 0.55))));
         set_setting('rad_elast_fein', (string)max(-0.1, min(0.1, (float)($_POST['elast_fein'] ?? 0))));
         set_setting('rad_modus', ($_POST['modus'] ?? 'natuerlich') === 'automatik' ? 'automatik' : 'natuerlich');
@@ -78,7 +79,8 @@ include __DIR__ . '/header.php';
         <label>Ballgröße (1–2 Bogenlängen, 1,8 = Standard): <input name="ball_groesse" type="number" step="0.1" min="1" max="2" value="<?= $S['ball_groesse'] ?>"></label>
         <label>Schwerkraft (1,0 = leicht … 4,2 = normal … 10,0 = sehr stark): <input name="grav" type="number" step="0.1" min="1" max="10" value="<?= $S['grav'] ?>"></label>
         <label>Anfangs-Widerstand (0,2 = explosiv … 3,0 = zahm): <input name="start_widerstand" type="number" step="0.05" min="0.2" max="3" value="<?= $S['start_widerstand'] ?>"></label>
-        <label>Auslauf-Widerstand (0,2 = lang ausrollen … 1,0 = normal … 3,0 = zügig stoppen): <input name="auslauf_widerstand" type="number" step="0.05" min="0.2" max="3" value="<?= $S['auslauf_widerstand'] ?>"></label>
+        <label>Auslauf-Widerstand (0,05 = sehr lang ausrollen … 1,0 = normal … 3,0 = zügig stoppen): <input name="auslauf_widerstand" type="number" step="0.01" min="0.05" max="3" value="<?= $S['auslauf_widerstand'] ?>"></label>
+        <label>Rad-Vergrößerung (0–20 %): <input name="radius" type="number" step="1" min="0" max="20" value="<?= $S['radius'] ?>"></label>
         <label>Elastizität grob (0,2 = hart … 1,0 = elastisch … 2,0 = superspringend): <input name="elast" type="number" step="0.05" min="0.2" max="2" value="<?= $S['elast'] ?>"></label>
         <label>Elastizität Feinzustellung (−0,10 bis +0,10): <input name="elast_fein" type="number" step="0.01" min="-0.1" max="0.1" value="<?= $S['elast_fein'] ?>"></label>
         <label>Modus:
@@ -135,7 +137,9 @@ include __DIR__ . '/header.php';
         <div class="regler"><label>Kugellager-Widerstand: <strong id="rad-widerstand-wert"><?= $S['widerstand'] ?></strong></label>
         <input type="range" id="rad-widerstand" min="0.2" max="3" step="0.05" value="<?= $S['widerstand'] ?>"></div>
         <div class="regler"><label>Auslauf-Widerstand: <strong id="rad-auslauf-wert"><?= $S['auslauf_widerstand'] ?></strong></label>
-        <input type="range" id="rad-auslauf" min="0.2" max="3" step="0.05" value="<?= $S['auslauf_widerstand'] ?>"></div>
+        <input type="range" id="rad-auslauf" min="0.05" max="3" step="0.01" value="<?= $S['auslauf_widerstand'] ?>"></div>
+        <div class="regler"><label>Rad-Vergrößerung (%): <strong id="rad-radius-wert"><?= $S['radius'] ?></strong></label>
+        <input type="range" id="rad-radius" min="0" max="20" step="1" value="<?= $S['radius'] ?>"></div>
         <div class="regler"><label>Anfangs-Widerstand: <strong id="rad-startw-wert"><?= $S['start_widerstand'] ?></strong></label>
         <input type="range" id="rad-startw" min="0.2" max="3" step="0.05" value="<?= $S['start_widerstand'] ?>"></div>
         <div class="regler"><label>Schwerkraft: <strong id="rad-grav-wert"><?= $S['grav'] ?></strong></label>
@@ -158,6 +162,7 @@ window.RAD_TEST = true;
 window.RAD_DARF = true;
 window.RAD_WIDERSTAND = <?= (float)$S['widerstand'] ?>;
 window.RAD_AUSLAUF_W = <?= (float)$S['auslauf_widerstand'] ?>;
+window.RAD_RADIUS = <?= (float)$S['radius'] ?>;
 window.RAD_BALL = <?= (float)$S['ball_groesse'] ?>;
 window.RAD_GRAV = <?= (float)$S['grav'] ?>;
 window.RAD_START_W = <?= (float)$S['start_widerstand'] ?>;
@@ -175,6 +180,7 @@ window.RAD_ELAST_FEIN = <?= (float)$S['elast_fein'] ?>;
     }
     bind('rad-widerstand', 'RAD_WIDERSTAND', 'rad-widerstand-wert');
     bind('rad-auslauf', 'RAD_AUSLAUF_W_LIVE', 'rad-auslauf-wert');
+    bind('rad-radius', 'RAD_RADIUS_LIVE', 'rad-radius-wert');
     bind('rad-startw', 'RAD_START_W_LIVE', 'rad-startw-wert');
     bind('rad-grav', 'RAD_GRAV_LIVE', 'rad-grav-wert');
     bind('rad-ball', 'RAD_BALL_LIVE', 'rad-ball-wert');
