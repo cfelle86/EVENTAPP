@@ -7,6 +7,20 @@ $u = require_login();
 $loc = event_location();
 $times = time_options();
 
+$introSt = db()->prepare("SELECT skey, svalue FROM settings WHERE skey IN (?, ?)");
+$introSt->execute(['radar_intro_sekunden', 'radar_intro_deckkraft']);
+$iset = [];
+foreach ($introSt->fetchAll() as $row) {
+    $iset[$row['skey']] = $row['svalue'];
+}
+$introSekunden = max(0, min(10, (float)($iset['radar_intro_sekunden'] ?? 4)));
+$introDeckkraft = max(0, min(100, (float)($iset['radar_intro_deckkraft'] ?? 60)));
+$showIntro = false;
+if ($introSekunden > 0 && empty($_SESSION['radar_intro_gezeigt'])) {
+    $_SESSION['radar_intro_gezeigt'] = 1;
+    $showIntro = true;
+}
+
 function time_select(string $name): void
 {
     echo '<select name="' . h($name) . '" style="width:auto">';
@@ -112,6 +126,7 @@ include __DIR__ . '/header.php';
 
 <script>
 const EV = <?= json_encode(['name' => $loc['name'], 'lat' => $loc['lat'], 'lng' => $loc['lng']]) ?>;
+const INTRO = { aktiv: <?= $showIntro ? 'true' : 'false' ?>, dauer: <?= json_encode($introSekunden) ?>, deckkraft: <?= json_encode($introDeckkraft) ?> };
 const times = <?= json_encode($times) ?>;
 
 const map = L.map('map').setView([EV.lat, EV.lng], 11);
@@ -167,10 +182,115 @@ async function api(params) {
     return r.json();
 }
 
+let introStarted = false, introActive = false, introRAF = null, introCanvas = null, introStart = 0;
+const introPending = {};
+
+function angleFromEV(lat, lng) {
+    const kx = 111.32 * Math.cos(EV.lat * Math.PI / 180), ky = 110.57;
+    const dx = (lng - EV.lng) * kx, dy = (lat - EV.lat) * ky;
+    return (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
+}
+
+function startIntro() {
+    introActive = true;
+    introCanvas = document.createElement('canvas');
+    introCanvas.className = 'radar-canvas';
+    const container = map.getContainer();
+    container.appendChild(introCanvas);
+    const skip = document.createElement('button');
+    skip.className = 'btn small radar-skip';
+    skip.textContent = 'Radar überspringen';
+    skip.onclick = endIntro;
+    container.appendChild(skip);
+    introStart = performance.now();
+    introRAF = requestAnimationFrame(introLoop);
+}
+
+function introLoop(now) {
+    if (!introActive) return;
+    const t = (now - introStart) / 1000;
+    const frac = Math.min(1, t / INTRO.dauer);
+    const angle = frac * 360;
+    drawBeam(angle);
+    revealPassed(angle);
+    if (frac >= 1) { endIntro(); return; }
+    introRAF = requestAnimationFrame(introLoop);
+}
+
+function drawBeam(angleDeg) {
+    const c = introCanvas;
+    const dpr = window.devicePixelRatio || 1;
+    const w = c.parentElement.clientWidth, h = c.parentElement.clientHeight;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+        c.width = Math.round(w * dpr);
+        c.height = Math.round(h * dpr);
+    }
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const center = map.latLngToContainerPoint([EV.lat, EV.lng]);
+    const cx = center.x, cy = center.y;
+    const radius = Math.sqrt(w * w + h * h);
+    const intensity = INTRO.deckkraft / 100;
+    const N = 45, sweep = 80;
+    for (let i = 0; i < N; i++) {
+        const a1 = angleDeg - (i + 1) * (sweep / N);
+        const a2 = angleDeg - i * (sweep / N);
+        const alpha = intensity * 0.35 * Math.pow(1 - i / N, 1.6);
+        ctx.fillStyle = 'rgba(57, 255, 142, ' + alpha.toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, (a1 - 90) * Math.PI / 180, (a2 - 90) * Math.PI / 180);
+        ctx.closePath();
+        ctx.fill();
+    }
+    const lead = (angleDeg - 90) * Math.PI / 180;
+    ctx.strokeStyle = 'rgba(57, 255, 142, ' + intensity.toFixed(3) + ')';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(lead) * radius, cy + Math.sin(lead) * radius);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(57, 255, 142, ' + (intensity * 0.9).toFixed(3) + ')';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+function revealPassed(angle) {
+    for (const id in introPending) {
+        const p = introPending[id];
+        if (!p.done && p.angle <= angle + 3) {
+            p.done = true;
+            const el = document.querySelector('.req-' + id);
+            if (el) { el.classList.add('revealed', 'ping'); }
+        }
+    }
+}
+
+function endIntro() {
+    introActive = false;
+    if (introRAF) cancelAnimationFrame(introRAF);
+    for (const id in introPending) {
+        const el = document.querySelector('.req-' + id);
+        if (el) el.classList.add('revealed');
+    }
+    if (introCanvas) introCanvas.remove();
+    const skip = document.querySelector('.radar-skip');
+    if (skip) skip.remove();
+}
+
 async function loadData() {
     const r = await fetch('api.php?action=map');
     const j = await r.json();
-    if (j.ok) { DATA = j.data; render(); }
+    if (j.ok) {
+        DATA = j.data;
+        render();
+        if (INTRO.aktiv && !introStarted) {
+            introStarted = true;
+            startIntro();
+        }
+    }
 }
 
 function render() {
@@ -199,6 +319,11 @@ function render() {
         const m = L.marker([r.lat, r.lng], { icon: reqIcon(r) }).addTo(layers);
         m.bindTooltip('Mitfahr-Gesuch: ' + gruppenText(r) + (r.mine ? ' (deins)' : ''));
         m.on('click', () => openRequest(r.id));
+        if (INTRO.aktiv && introActive) {
+            const el = document.querySelector('.req-' + r.id);
+            if (el) { el.style.opacity = '0'; }
+            introPending[r.id] = { angle: angleFromEV(r.lat, r.lng), done: false };
+        }
     });
 
     renderRideCard();
@@ -291,7 +416,7 @@ function reqIcon(r) {
     const members = membersOf(r);
     const bodies = members.map(m => '<span class="body body-' + m.g.toLowerCase() + '">' + bodyIcon(m.g) + '</span>').join('');
     const w = Math.max(members.length * 30, 90) + 14;
-    const html = '<div class="req-pin"><div class="money">💶 ' + euro(r.gebot) + '</div><div class="chain">' + bodies + '</div></div>';
+    const html = '<div class="req-pin req-' + r.id + '"><div class="money">💶 ' + euro(r.gebot) + '</div><div class="chain">' + bodies + '</div></div>';
     return L.divIcon({ className: '', html: html, iconSize: [w, 54], iconAnchor: [w / 2, 48] });
 }
 function gruppenText(r) {

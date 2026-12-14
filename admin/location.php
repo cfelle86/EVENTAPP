@@ -6,18 +6,35 @@ $base = '../';
 $u = require_admin();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $name = trim($_POST['name'] ?? 'Eventlocation');
-    $lat = (float)$_POST['lat'];
-    $lng = (float)$_POST['lng'];
-    set_setting('event_name', $name);
-    set_setting('event_lat', (string)$lat);
-    set_setting('event_lng', (string)$lng);
-    set_flash('Standort gespeichert: ' . $name . ' (' . $lat . ', ' . $lng . ')');
+    $action = $_POST['action'] ?? '';
+    if ($action === 'save_location') {
+        $name = trim($_POST['name'] ?? 'Eventlocation');
+        $lat = (float)$_POST['lat'];
+        $lng = (float)$_POST['lng'];
+        set_setting('event_name', $name);
+        set_setting('event_lat', (string)$lat);
+        set_setting('event_lng', (string)$lng);
+        set_flash('Standort gespeichert: ' . $name . ' (' . $lat . ', ' . $lng . ')');
+    } elseif ($action === 'save_radar') {
+        $sek = max(0, min(10, (float)($_POST['sekunden'] ?? 4)));
+        $deck = max(0, min(100, (float)($_POST['deckkraft'] ?? 60)));
+        set_setting('radar_intro_sekunden', (string)$sek);
+        set_setting('radar_intro_deckkraft', (string)$deck);
+        set_flash('Radar-Animation gespeichert: ' . $sek . ' s Dauer, ' . $deck . ' % Intensität.');
+    }
     header('Location: location.php');
     exit;
 }
 
 $loc = event_location();
+$stR = db()->prepare("SELECT skey, svalue FROM settings WHERE skey IN (?, ?)");
+$stR->execute(['radar_intro_sekunden', 'radar_intro_deckkraft']);
+$iset = [];
+foreach ($stR->fetchAll() as $row) {
+    $iset[$row['skey']] = $row['svalue'];
+}
+$introSekunden = (float)($iset['radar_intro_sekunden'] ?? 4);
+$introDeckkraft = (float)($iset['radar_intro_deckkraft'] ?? 60);
 
 include __DIR__ . '/../header.php';
 ?>
@@ -28,12 +45,27 @@ include __DIR__ . '/../header.php';
 <div class="card admin-map">
     <div id="map"></div>
     <form method="post" action="location.php" style="margin-top:16px">
+        <input type="hidden" name="action" value="save_location">
         <div class="fldrow3">
             <div><label class="fld">Name der Location</label><input type="text" name="name" id="f-name" value="<?= h($loc['name']) ?>" required></div>
             <div><label class="fld">Breite (lat)</label><input type="text" name="lat" id="f-lat" value="<?= h($loc['lat']) ?>" required></div>
             <div><label class="fld">Länge (lng)</label><input type="text" name="lng" id="f-lng" value="<?= h($loc['lng']) ?>" required></div>
         </div>
         <button class="btn" type="submit">Standort speichern</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>📡 Radar-Intro-Animation</h2>
+    <p class="muted">Beim ersten Öffnen des Radars pro Sitzung dreht sich ein Radarstrahl vom Event-Standort aus und deckt die Gesuch-Pins auf (mit Ping-Effekt). Die Karte selbst bleibt normal, nur die Figuren sind versteckt, bis der Strahl sie überstreicht. 0 Sekunden = Animation aus. Die Intensität regelt, wie kräftig der Strahl leuchtet.</p>
+    <form method="post" action="location.php">
+        <input type="hidden" name="action" value="save_radar">
+        <div class="fldrow3">
+            <div><label class="fld">Dauer in Sekunden (0–10)</label><input type="number" name="sekunden" min="0" max="10" step="0.5" value="<?= h($introSekunden) ?>"></div>
+            <div><label class="fld">Strahl-Intensität in % (0–100)</label><input type="number" name="deckkraft" min="0" max="100" step="5" value="<?= h($introDeckkraft) ?>"></div>
+            <div></div>
+        </div>
+        <button class="btn" type="submit">Radar-Animation speichern</button>
     </form>
 </div>
 
