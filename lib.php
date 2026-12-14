@@ -2522,10 +2522,10 @@ function rad_settings(): array
 
 function rad_segment_typ(int $seg): string
 {
-    if ($seg === 9 || $seg === 19 || $seg === 29) {
+    if ($seg === 1 || $seg === 7 || $seg === 22) {
         return 'gaesteliste';
     }
-    if ($seg === 4 || $seg === 14 || $seg === 24 || $seg === 34) {
+    if ($seg === 9 || $seg === 30) {
         return 'joker';
     }
     return 'niete';
@@ -2599,7 +2599,7 @@ function rad_entscheide_automatik(array $S): array
         $typ = 'joker';
     }
     $segmente = [];
-    for ($i = 0; $i < 35; $i++) {
+    for ($i = 0; $i < 37; $i++) {
         if (rad_segment_typ($i) === $typ) {
             $segmente[] = $i;
         }

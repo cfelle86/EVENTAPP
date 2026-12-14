@@ -61,7 +61,7 @@ if ($action === 'drehen') {
         rad_json(['ok' => false, 'error' => $grund]);
     }
     $segment = (int)($_POST['segment'] ?? 0);
-    if ($segment < 0 || $segment > 34) {
+    if ($segment < 0 || $segment > 36) {
         rad_json(['ok' => false, 'error' => 'Ungültiges Segment.']);
     }
     $ergebnis = rad_segment_typ($segment);

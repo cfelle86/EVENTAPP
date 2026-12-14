@@ -1,4 +1,4 @@
-/* Gluecksrad: 35 Segmente, Ballphysik mit Schwerkraft, Elastizitaet und Stegen */
+/* Gluecksrad: 37 Segmente, Ballphysik mit Schwerkraft, Elastizitaet und Stegen */
 (function () {
     'use strict';
     var canvas = document.getElementById('rad-canvas');
@@ -21,7 +21,7 @@
         return;
     }
 
-    var SEG_COUNT = 35;
+    var SEG_COUNT = 37;
     var SECTOR = (2 * Math.PI) / SEG_COUNT;
     var twoPi = 2 * Math.PI;
 
@@ -47,16 +47,21 @@
         return Math.min(5, Math.max(0.2, s));
     }
 
-    function segFarbe(i) {
-        if (i === 9 || i === 19 || i === 29) return '#1976D2';
-        if (i === 4 || i === 14 || i === 24 || i === 34) return '#E53935';
-        return '#888888';
-    }
-    function segLabel(i) {
-        if (i === 9 || i === 19 || i === 29) return 'Gewonnen';
-        if (i === 4 || i === 14 || i === 24 || i === 34) return 'Joker';
-        return '';
-    }
+    var SEG_DATEN = [
+        ['10.000', 'g'], ['50.000', 'b'], ['15.000', 'g'], ['10.000', 'b'], ['15.000', 'g'],
+        ['10.000', 'b'], ['5.000', 'g'], ['25.000', 'b'], ['10.000', 'g'], ['Joker', 'r'],
+        ['15.000', 'b'], ['5.000', 'g'], ['10.000', 'b'], ['15.000', 'g'], ['5.000', 'b'],
+        ['10.000', 'g'], ['15.000', 'b'], ['5.000', 'g'], ['10.000', 'b'], ['15.000', 'g'],
+        ['5.000', 'b'], ['10.000', 'g'], ['150.000', 'b'], ['5.000', 'g'], ['10.000', 'b'],
+        ['5.000', 'g'], ['15.000', 'b'], ['25.000', 'g'], ['5.000', 'b'], ['10.000', 'g'],
+        ['Joker', 'r'], ['5.000', 'g'], ['10.000', 'b'], ['5.000', 'g'], ['15.000', 'b'],
+        ['10.000', 'g'], ['5.000', 'b']
+    ];
+    var SEG_FARBE = {
+        g: { bg: '#FFD60A', fg: '#1565C0', hell: '#FFF59D' },
+        b: { bg: '#1976D2', fg: '#FFD60A', hell: '#64B5F6' },
+        r: { bg: '#E53935', fg: '#FFFFFF', hell: '#FF8A80' }
+    };
 
     function radiusSkalierung() {
         var s = parseFloat(window.RAD_RADIUS);
@@ -104,6 +109,7 @@
     var ballRadius = BALL_STANDARD * BALL_SCALE;
     var trackR = rPeg - ballRadius - pegRadius;
     var prAktiv = pegRadius, kranzAn = true, spitzeRand = 0, speicheIn = 0, spitzeIn = 0;
+    var bandEnd = rInner + 0.8 * (R - rInner);
     function frischeBallGroesse() {
         var skal = radiusSkalierung();
         var noetig = Math.ceil(R0 * (1 + skal) * 2 + 8);
@@ -134,6 +140,7 @@
         if (spitzeRand > 1) wandR = Math.min(wandR, R - pegRadius - spitzeRand);
         trackR = isFinite(wandR) ? (wandR - ballRadius - 2) : (R - ballRadius - 2);
         rInner = Math.min(Math.max(innerKreis() * R, 0.05 * R), trackR - ballRadius - 0.02 * R);
+        bandEnd = rInner + 0.8 * (R - rInner);
         var kanal = Math.max(10, trackR - rInner - ballRadius);
         speicheIn = Math.min(innerSpeiche() * R, kanal * 0.55);
         spitzeIn = Math.max(0, Math.min(innerSpitze() * R, kanal * 0.55 - speicheIn));
@@ -285,33 +292,41 @@
     var rctx = radCanvas.getContext('2d');
     var mitteFont = '600 ' + Math.round(R * 0.07) + 'px sans-serif';
     var radGebautSkal = '';
+    var labelFont = '';
     function baueRad() {
-        var labelFont = '700 ' + Math.max(10, Math.round(R * 0.055)) + 'px sans-serif';
+        labelFont = '700 ' + Math.max(9, Math.round(R * 0.048)) + 'px sans-serif';
         rctx.clearRect(0, 0, cw, chh);
         rctx.save();
         rctx.translate(cx, cy);
+        rctx.beginPath();
+        rctx.arc(0, 0, R, 0, twoPi);
+        rctx.arc(0, 0, bandEnd, 0, twoPi, true);
+        rctx.fillStyle = '#FFD60A';
+        rctx.fill();
+        rctx.strokeStyle = '#FFD60A';
+        rctx.lineWidth = 2.5;
         for (var i = 0; i < SEG_COUNT; i++) {
             var a0 = i * SECTOR, a1 = a0 + SECTOR;
             rctx.beginPath();
-            rctx.moveTo(0, 0);
-            rctx.arc(0, 0, R, a0, a1);
+            rctx.moveTo(rInner * Math.cos(a0), rInner * Math.sin(a0));
+            rctx.arc(0, 0, bandEnd, a0, a1);
+            rctx.lineTo(rInner * Math.cos(a0), rInner * Math.sin(a0));
             rctx.closePath();
-            rctx.fillStyle = segFarbe(i);
+            rctx.fillStyle = SEG_FARBE[SEG_DATEN[i][1]].bg;
             rctx.fill();
-            rctx.strokeStyle = '#FFFFFF';
-            rctx.lineWidth = 2.5;
+            rctx.beginPath();
+            rctx.moveTo(rInner * Math.cos(a0), rInner * Math.sin(a0));
+            rctx.lineTo(bandEnd * Math.cos(a0), bandEnd * Math.sin(a0));
             rctx.stroke();
         }
         rctx.font = labelFont;
         rctx.textAlign = 'center';
         rctx.textBaseline = 'middle';
-        rctx.fillStyle = '#FFFFFF';
         for (var j = 0; j < SEG_COUNT; j++) {
-            var txt = segLabel(j);
-            if (!txt) continue;
             rctx.save();
             rctx.rotate(j * SECTOR + SECTOR / 2);
-            rctx.fillText(txt, 0.68 * R, 0);
+            rctx.fillStyle = SEG_FARBE[SEG_DATEN[j][1]].fg;
+            rctx.fillText(SEG_DATEN[j][0], (rInner + bandEnd) / 2, 0);
             rctx.restore();
         }
         if (kranzAn) {
@@ -375,11 +390,35 @@
         ctx.rotate(wheelAngle);
         ctx.drawImage(radCanvas, -cx, -cy);
         ctx.restore();
+        if (Math.abs(wheelVel) < 6 * twoPi && isFinite(bx) && isFinite(by)) {
+            var ba = Math.atan2(by - cy, bx - cx);
+            var relG = (((ba - wheelAngle) % twoPi) + twoPi) % twoPi;
+            var segG = Math.floor(relG / SECTOR) % SEG_COUNT;
+            var fG = SEG_FARBE[SEG_DATEN[segG][1]];
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(wheelAngle);
+            ctx.beginPath();
+            ctx.arc(0, 0, bandEnd, segG * SECTOR, (segG + 1) * SECTOR);
+            ctx.arc(0, 0, rInner, (segG + 1) * SECTOR, segG * SECTOR, true);
+            ctx.closePath();
+            ctx.globalAlpha = 0.85;
+            ctx.fillStyle = fG.hell;
+            ctx.fill();
+            ctx.globalAlpha = 1;
+            ctx.rotate(segG * SECTOR + SECTOR / 2);
+            ctx.fillStyle = fG.fg;
+            ctx.font = labelFont;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(SEG_DATEN[segG][0], (rInner + bandEnd) / 2, 0);
+            ctx.restore();
+        }
         ctx.beginPath();
         ctx.arc(cx, cy, rInner, 0, twoPi);
         ctx.fillStyle = '#1b1f2a';
         ctx.fill();
-        ctx.strokeStyle = '#0d0f15';
+        ctx.strokeStyle = '#FFD60A';
         ctx.lineWidth = 4;
         ctx.stroke();
         ctx.fillStyle = '#ffffff';
@@ -664,10 +703,10 @@
         var box = $('rad-ergebnis');
         if (!box) return;
         box.hidden = false;
-        if (seg === 9 || seg === 19 || seg === 29) {
+        if (seg === 1 || seg === 7 || seg === 22) {
             box.className = 'rad-ergebnis gewonnen';
             box.textContent = 'TEST: Gewinn! (Feld ' + (seg + 1) + ' – im Test wird nichts gebucht)';
-        } else if (seg === 4 || seg === 14 || seg === 24 || seg === 34) {
+        } else if (seg === 9 || seg === 30) {
             box.className = 'rad-ergebnis joker';
             box.textContent = 'TEST: Joker – nochmal drehen (Feld ' + (seg + 1) + ')';
         } else {
