@@ -25,7 +25,9 @@ include __DIR__ . '/../header.php';
         ['👥', 'Gästekartei', 'Benutzerdatenbank: alle Angaben in einer Zeile', 'gaeste.php'],
         ['📍', 'Event-Location', 'Club-Standort auf der Karte festlegen', 'location.php'],
         ['🎉', 'Events verwalten', 'Nächste Events pflegen', 'events.php'],
-        ['📷', 'QR scannen (Theke)', 'Bezahlung per Besucher-QR', 'scan.php'],
+        ['🗺️', 'Fahrten & Gesuche', 'Gelbe Streifen & Gesuche löschen', 'fahrten.php'],
+        ['📷', 'QR scannen (Theke)', 'Bezahlung per Besucher-QR & Freikarten', 'scan.php'],
+        ['🎯', 'Aktionen & Spiele', 'Gewinnspiele für Zielgruppen (Quiz, Rad, Rubbellos)', 'aktionen.php'],
         ['📒', 'Transaktionen', 'Alle Kontobewegungen', 'transactions.php'],
     ] as $item): ?>
         <div class="card">

@@ -9,6 +9,13 @@ $st = db()->prepare('SELECT * FROM rides WHERE mitfahrer_id = ? AND status IN (?
 $st->execute([(int)$u['id'], 'reserviert', 'unterwegs']);
 $ride = $st->fetch();
 
+gewinne_settle((int)$u['id']);
+$offeneGewinne = gewinne_offen((int)$u['id']);
+$freikarte = null;
+foreach ($offeneGewinne as $g) {
+    if ($g['art'] === 'freikarte' && $g['code']) { $freikarte = $g; break; }
+}
+
 $payCode = 'MFR-PAY:' . $u['id'] . ':' . $u['qr_token'];
 $rideCode = $ride ? 'MFR-RIDE:' . $ride['id'] . ':' . $ride['qr_token'] : null;
 
@@ -24,6 +31,29 @@ include __DIR__ . '/header.php';
     </div>
     <p class="muted" style="margin-top:12px;word-break:break-all"><?= h($payCode) ?></p>
 </div>
+
+<?php if ($freikarte): ?>
+    <div class="card center" style="max-width:520px;margin:18px auto 0">
+        <h2>🎟️ Meine Freikarte</h2>
+        <p class="muted">Gewonnen bei: <strong><?= h($freikarte['titel'] ?? 'Aktion') ?></strong></p>
+        <div class="qrbox">
+            <div class="qr-code" id="freeqr"></div>
+            <div class="label">An der Kasse einlösen – nur einmal gültig</div>
+        </div>
+        <?php if ($freikarte['verfaellt_am']): ?><p class="muted warn">⏳ gültig bis <?= h(substr((string)$freikarte['verfaellt_am'], 5, 11)) ?></p><?php endif; ?>
+    </div>
+<?php endif; ?>
+
+<?php if ($offeneGewinne && !$freikarte): ?>
+    <div class="card" style="max-width:520px;margin:18px auto 0">
+        <h3>🎯 Offene Gewinne</h3>
+        <div class="gewinn-liste">
+            <?php foreach ($offeneGewinne as $g): ?>
+                <span class="gewinn-chip"><?= $g['art'] === 'freikarte' ? '🎟️ Freikarte' : '💶 ' . money((float)$g['betrag']) ?> · <?= h($g['titel'] ?? '') ?><?= $g['verfaellt_am'] ? ' · bis ' . h(substr((string)$g['verfaellt_am'], 11, 5)) . ' Uhr' : '' ?></span>
+            <?php endforeach; ?>
+        </div>
+    </div>
+<?php endif; ?>
 
 <?php if ($rideCode): ?>
     <div class="card center" style="max-width:520px;margin:18px auto 0">
@@ -45,6 +75,9 @@ include __DIR__ . '/header.php';
 <script src="https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs/qrcode.min.js"></script>
 <script>
 new QRCode(document.getElementById('payqr'), { text: <?= json_encode($payCode) ?>, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+<?php if ($freikarte): ?>
+new QRCode(document.getElementById('freeqr'), { text: <?= json_encode($freikarte['code']) ?>, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+<?php endif; ?>
 <?php if ($rideCode): ?>
 new QRCode(document.getElementById('rideqr'), { text: <?= json_encode($rideCode) ?>, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
 <?php endif; ?>

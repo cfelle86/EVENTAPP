@@ -173,6 +173,67 @@ function sqlite_schema(): array
             info TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         )",
+        "CREATE TABLE IF NOT EXISTS aktionen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            titel TEXT NOT NULL,
+            typ TEXT NOT NULL DEFAULT 'quiz',
+            beschreibung TEXT NOT NULL DEFAULT '',
+            ziel_geschlecht TEXT NOT NULL DEFAULT 'alle',
+            ziel_alter_min INTEGER NOT NULL DEFAULT 18,
+            ziel_alter_max INTEGER NOT NULL DEFAULT 99,
+            preis REAL NOT NULL DEFAULT 5,
+            freikarte_quote INTEGER NOT NULL DEFAULT 30,
+            fragen_anzahl INTEGER NOT NULL DEFAULT 5,
+            versuche INTEGER NOT NULL DEFAULT 1,
+            thema TEXT NOT NULL DEFAULT 'gemischt',
+            schwierigkeit TEXT NOT NULL DEFAULT 'mittel',
+            limit_pro_tag INTEGER NOT NULL DEFAULT 1,
+            ausspiel_von TEXT DEFAULT NULL,
+            ausspiel_bis TEXT DEFAULT NULL,
+            einloesbar_bis TEXT DEFAULT NULL,
+            gueltig_minuten INTEGER DEFAULT NULL,
+            event_id INTEGER DEFAULT NULL,
+            aktiv INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )",
+        "CREATE TABLE IF NOT EXISTS quiz_fragen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            aktion_id INTEGER DEFAULT NULL,
+            thema TEXT NOT NULL DEFAULT 'gemischt',
+            schwierigkeit TEXT NOT NULL DEFAULT 'mittel',
+            frage TEXT NOT NULL,
+            antwort_a TEXT NOT NULL,
+            antwort_b TEXT NOT NULL,
+            antwort_c TEXT NOT NULL,
+            antwort_d TEXT NOT NULL,
+            richtig TEXT NOT NULL DEFAULT 'a',
+            aktiv INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )",
+        "CREATE TABLE IF NOT EXISTS spiel_teilnahmen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            aktion_id INTEGER NOT NULL,
+            status TEXT NOT NULL DEFAULT 'offen',
+            fort INTEGER NOT NULL DEFAULT 0,
+            versuche_genutzt INTEGER NOT NULL DEFAULT 0,
+            gewinn_art TEXT DEFAULT NULL,
+            gewinn_betrag REAL NOT NULL DEFAULT 0,
+            started_at TEXT NOT NULL DEFAULT (datetime('now')),
+            ended_at TEXT DEFAULT NULL
+        )",
+        "CREATE TABLE IF NOT EXISTS gewinne (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            aktion_id INTEGER NOT NULL,
+            teilnahme_id INTEGER DEFAULT NULL,
+            art TEXT NOT NULL DEFAULT 'guthaben',
+            betrag REAL NOT NULL DEFAULT 0,
+            code TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'offen',
+            verfaellt_am TEXT DEFAULT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )",
     ];
 }
 
@@ -283,6 +344,67 @@ function mysql_schema(): array
             info VARCHAR(255) NOT NULL DEFAULT '',
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS aktionen (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            titel VARCHAR(120) NOT NULL,
+            typ VARCHAR(16) NOT NULL DEFAULT 'quiz',
+            beschreibung VARCHAR(400) NOT NULL DEFAULT '',
+            ziel_geschlecht VARCHAR(4) NOT NULL DEFAULT 'alle',
+            ziel_alter_min INT NOT NULL DEFAULT 18,
+            ziel_alter_max INT NOT NULL DEFAULT 99,
+            preis DECIMAL(10,2) NOT NULL DEFAULT 5,
+            freikarte_quote INT NOT NULL DEFAULT 30,
+            fragen_anzahl INT NOT NULL DEFAULT 5,
+            versuche INT NOT NULL DEFAULT 1,
+            thema VARCHAR(40) NOT NULL DEFAULT 'gemischt',
+            schwierigkeit VARCHAR(12) NOT NULL DEFAULT 'mittel',
+            limit_pro_tag INT NOT NULL DEFAULT 1,
+            ausspiel_von VARCHAR(5) DEFAULT NULL,
+            ausspiel_bis VARCHAR(5) DEFAULT NULL,
+            einloesbar_bis VARCHAR(5) DEFAULT NULL,
+            gueltig_minuten INT DEFAULT NULL,
+            event_id INT DEFAULT NULL,
+            aktiv TINYINT NOT NULL DEFAULT 1,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS quiz_fragen (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            aktion_id INT DEFAULT NULL,
+            thema VARCHAR(40) NOT NULL DEFAULT 'gemischt',
+            schwierigkeit VARCHAR(12) NOT NULL DEFAULT 'mittel',
+            frage TEXT NOT NULL,
+            antwort_a VARCHAR(160) NOT NULL,
+            antwort_b VARCHAR(160) NOT NULL,
+            antwort_c VARCHAR(160) NOT NULL,
+            antwort_d VARCHAR(160) NOT NULL,
+            richtig VARCHAR(1) NOT NULL DEFAULT 'a',
+            aktiv TINYINT NOT NULL DEFAULT 1,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS spiel_teilnahmen (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            aktion_id INT NOT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'offen',
+            fort INT NOT NULL DEFAULT 0,
+            versuche_genutzt INT NOT NULL DEFAULT 0,
+            gewinn_art VARCHAR(12) DEFAULT NULL,
+            gewinn_betrag DECIMAL(10,2) NOT NULL DEFAULT 0,
+            started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            ended_at DATETIME DEFAULT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS gewinne (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            aktion_id INT NOT NULL,
+            teilnahme_id INT DEFAULT NULL,
+            art VARCHAR(12) NOT NULL DEFAULT 'guthaben',
+            betrag DECIMAL(10,2) NOT NULL DEFAULT 0,
+            code VARCHAR(64) NOT NULL DEFAULT '',
+            status VARCHAR(12) NOT NULL DEFAULT 'offen',
+            verfaellt_am DATETIME DEFAULT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     ];
 }
 
@@ -391,6 +513,31 @@ function seed_if_empty(PDO $pdo): void
         return;
     }
     migrate_seed($pdo);
+    seed_demo_aktionen($pdo);
+}
+
+function seed_demo_aktionen(PDO $pdo): void
+{
+    try {
+        $count = (int)$pdo->query('SELECT COUNT(*) AS c FROM aktionen')->fetch()['c'];
+    } catch (Exception $e) {
+        return;
+    }
+    if ($count > 0) return;
+    $pdo->prepare("INSERT INTO aktionen (titel, typ, beschreibung, ziel_geschlecht, ziel_alter_min, ziel_alter_max, preis, freikarte_quote, fragen_anzahl, versuche, thema, schwierigkeit, limit_pro_tag) VALUES (?, 'quiz', ?, 'alle', 18, 30, 5, 20, 3, 1, 'gemischt', 'leicht', 1)")
+        ->execute(['Schnellquiz um Getränkeguthaben', 'Beantworte 3 Fragen – wer alle richtig hat, gewinnt 5 € Getränkeguthaben für heute Abend!']);
+    $fragen = [
+        ['Welches Getränk wird auf Partys am häufigsten bestellt?', 'Bier', 'Kalte Brühe', 'Eistee', 'Sauerkrautsaft', 'a'],
+        ['Wie viele Minuten hat eine Stunde?', '30', '60', '90', '120', 'b'],
+        ['Welche Farbe hat ein klassischer Discokugel-Spiegel?', 'Grün', 'Blau', 'Silbern', 'Pink', 'c'],
+        ['Was bedeutet "Open Air" bei einer Party?', 'Drinnen', 'Draußen', 'Ohne Musik', 'Ohne Essen', 'b'],
+        ['Wofür steht die Abkürzung "DJ"?', 'Disc Jockey', 'Donut Jäger', 'Doppel Jodler', 'Dienst Junggeselle', 'a'],
+        ['Welcher Tag ist typisch für das Wochenende?', 'Dienstag', 'Donnerstag', 'Samstag', 'Montag', 'c'],
+    ];
+    foreach ($fragen as $f) {
+        $pdo->prepare('INSERT INTO quiz_fragen (aktion_id, thema, schwierigkeit, frage, antwort_a, antwort_b, antwort_c, antwort_d, richtig) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$f[0] === '' ? 'gemischt' : 'gemischt', 'leicht', $f[0], $f[1], $f[2], $f[3], $f[4], $f[5]]);
+    }
 }
 
 function migrate_seed(PDO $pdo): void

@@ -13,7 +13,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $code = trim($_POST['code'] ?? '');
     $parts = explode(':', $code);
 
-    if ($action === 'lookup' && count($parts) === 3 && in_array($parts[0], ['MFR-PAY', 'MFR-RIDE'], true)) {
+    if ($action === 'einloesen') {
+        $gid = (int)$_POST['gewinn_id'];
+        $st = db()->prepare("SELECT * FROM gewinne WHERE id = ? AND status = 'offen'");
+        $st->execute([$gid]);
+        $g = $st->fetch();
+        if ($g) {
+            db()->prepare("UPDATE gewinne SET status = 'eingeloest' WHERE id = ?")->execute([$gid]);
+            $target = fetch_user((int)$g['user_id']);
+            set_flash('✅ Freikarte von ' . ($target ? $target['vorname'] : 'Nutzer #' . $g['user_id']) . ' eingelöst. Guten Appetit bzw. gutes Spiel!');
+        } else {
+            set_flash('Freikarte nicht (mehr) gültig – evtl. bereits eingelöst oder abgelaufen.', 'error');
+        }
+        header('Location: scan.php');
+        exit;
+    } elseif ($action === 'lookup' && count($parts) === 3 && in_array($parts[0], ['MFR-PAY', 'MFR-RIDE', 'MFR-FREE'], true)) {
         if ($parts[0] === 'MFR-PAY') {
             $st = db()->prepare('SELECT * FROM users WHERE id = ?');
             $st->execute([(int)$parts[1]]);
@@ -65,6 +79,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         header('Location: scan.php');
         exit;
+    } elseif ($action === 'lookup' && count($parts) === 3 && $parts[0] === 'MFR-FREE') {
+        $st = db()->prepare("SELECT g.*, a.titel AS aktion_titel FROM gewinne g LEFT JOIN aktionen a ON a.id = g.aktion_id WHERE g.user_id = ? AND g.code = ? AND g.status = 'offen'");
+        $st->execute([(int)$parts[1], $code]);
+        $g = $st->fetch();
+        if ($g) {
+            if ($g['verfaellt_am'] && $g['verfaellt_am'] <= date('Y-m-d H:i:s')) {
+                gewinne_settle((int)$g['user_id']);
+                set_flash('Diese Freikarte ist abgelaufen (' . $g['verfaellt_am'] . ').', 'error');
+            } else {
+                $lookup = ['type' => 'free', 'gewinn' => $g];
+                $lookupType = 'free';
+            }
+        } else {
+            set_flash('Unbekannter oder bereits eingelöster Freikarten-QR-Code.', 'error');
+        }
     } else {
         set_flash('Code konnte nicht gelesen werden. Format: MFR-PAY:id:token', 'error');
     }
@@ -100,6 +129,17 @@ include __DIR__ . '/../header.php';
             <input type="number" name="betrag" step="0.50" min="0.50" value="" required autofocus>
             <div style="height:10px"></div>
             <button class="btn ok" type="submit">Abbuchung durchführen</button>
+        </form>
+    </div>
+<?php elseif ($lookupType === 'free' && $lookup): ?>
+    <div class="card" style="max-width:560px">
+        <h2>🎟️ Freikarte einlösen</h2>
+        <p class="muted">Aktion: <strong><?= h($lookup['gewinn']['aktion_titel'] ?? 'Aktion') ?></strong>
+            <?= $lookup['gewinn']['verfaellt_am'] ? '· gültig bis ' . h($lookup['gewinn']['verfaellt_am']) : '' ?></p>
+        <form method="post" action="scan.php">
+            <input type="hidden" name="action" value="einloesen">
+            <input type="hidden" name="gewinn_id" value="<?= (int)$lookup['gewinn']['id'] ?>">
+            <button class="btn ok" type="submit">✅ Freikarte bestätigen (Eintritt gewähren)</button>
         </form>
     </div>
 <?php elseif ($lookupType === 'ride' && $lookup): ?>

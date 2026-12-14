@@ -222,3 +222,101 @@ function time_options(): array
     $out[] = '24:00';
     return $out;
 }
+
+function aktionen_laden(): array
+{
+    return db()->query('SELECT * FROM aktionen WHERE aktiv = 1 ORDER BY id ASC')->fetchAll();
+}
+
+function aktion_im_zeitfenster(array $a): bool
+{
+    $jetzt = date('H:i');
+    $von = $a['ausspiel_von'] ?? null;
+    $bis = $a['ausspiel_bis'] ?? null;
+    if ($von && $bis) {
+        if ($von <= $bis) {
+            if ($jetzt < $von || $jetzt > $bis) return false;
+        } elseif ($jetzt < $von && $jetzt > $bis) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function aktion_passt_ziel(array $a, array $u): bool
+{
+    $g = $a['ziel_geschlecht'];
+    if ($g !== 'alle' && $g !== $u['geschlecht']) return false;
+    $alter = (int)age($u['geburtsdatum']);
+    if ($alter < (int)$a['ziel_alter_min'] || $alter > (int)$a['ziel_alter_max']) return false;
+    return true;
+}
+
+function aktion_fuer_user(array $u): ?array
+{
+    gewinne_settle((int)$u['id']);
+    foreach (aktionen_laden() as $a) {
+        if (!aktion_passt_ziel($a, $u)) continue;
+        if (!aktion_im_zeitfenster($a)) continue;
+        $st = db()->prepare("SELECT COUNT(*) AS c FROM spiel_teilnahmen WHERE user_id = ? AND aktion_id = ? AND started_at >= ?");
+        $st->execute([(int)$u['id'], (int)$a['id'], date('Y-m-d 00:00:00')]);
+        if ((int)$st->fetch()['c'] >= max(1, (int)$a['limit_pro_tag'])) continue;
+        return $a;
+    }
+    return null;
+}
+
+function gewinne_settle(int $userId): void
+{
+    $st = db()->prepare("SELECT * FROM gewinne WHERE user_id = ? AND status = 'offen' AND verfaellt_am IS NOT NULL AND verfaellt_am <= ?");
+    $st->execute([$userId, date('Y-m-d H:i:s')]);
+    foreach ($st->fetchAll() as $g) {
+        if ($g['art'] === 'guthaben') {
+            $u = fetch_user($userId);
+            $delta = min((float)$g['betrag'], $u ? (float)$u['guthaben'] : 0.0);
+            if ($delta > 0) {
+                adjust_balance($userId, -$delta, 'gewinn_verfallen', 'Verfallener Spielgewinn #' . $g['id']);
+            }
+        }
+        db()->prepare("UPDATE gewinne SET status = 'verfallen' WHERE id = ?")->execute([(int)$g['id']]);
+    }
+}
+
+function gewinn_verfall_zeit(array $a): ?string
+{
+    $kandidaten = [];
+    if (!empty($a['gueltig_minuten'])) {
+        $kandidaten[] = date('Y-m-d H:i:s', time() + ((int)$a['gueltig_minuten'] * 60));
+    }
+    if (!empty($a['einloesbar_bis'])) {
+        $bis = $a['einloesbar_bis'];
+        $ziel = date('Y-m-d ') . ($bis === '24:00' ? '23:59:59' : $bis . ':00');
+        if (strtotime($ziel) < time()) $ziel = date('Y-m-d H:i:s');
+        $kandidaten[] = date('Y-m-d H:i:s', strtotime($ziel));
+    }
+    if (!$kandidaten) return null;
+    sort($kandidaten);
+    return $kandidaten[0];
+}
+
+function gewinn_erstellen(int $userId, array $a, ?int $teilnahmeId, string $art, float $betrag): array
+{
+    $code = $art === 'freikarte' ? 'MFR-FREE:' . $userId . ':' . new_qr_token() : '';
+    $verfall = gewinn_verfall_zeit($a);
+    db()->prepare('INSERT INTO gewinne (user_id, aktion_id, teilnahme_id, art, betrag, code, status, verfaellt_am) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$userId, (int)$a['id'], $teilnahmeId, $art, $betrag, $code, 'offen', $verfall]);
+    $gid = (int)db()->lastInsertId();
+    if ($art === 'guthaben' && $betrag > 0) {
+        adjust_balance($userId, $betrag, 'gewinnspiel', 'Gewinn: ' . $a['titel']);
+    }
+    $st = db()->prepare('SELECT * FROM gewinne WHERE id = ?');
+    $st->execute([$gid]);
+    return $st->fetch() ?: [];
+}
+
+function gewinne_offen(int $userId): array
+{
+    $st = db()->prepare("SELECT g.*, a.titel FROM gewinne g LEFT JOIN aktionen a ON a.id = g.aktion_id WHERE g.user_id = ? AND g.status = 'offen' ORDER BY g.id DESC");
+    $st->execute([$userId]);
+    return $st->fetchAll();
+}

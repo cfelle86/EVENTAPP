@@ -1,57 +1,86 @@
 <?php
-require_once __DIR__ . '/../lib.php';
+require_once __DIR__ . '/lib.php';
 
-$pageTitle = 'Admin';
-$base = '../';
-$u = require_admin();
-
-$stats = [
-    'nutzer' => (int)db()->query('SELECT COUNT(*) AS c FROM users')->fetch()['c'],
-    'events' => (int)db()->query('SELECT COUNT(*) AS c FROM events')->fetch()['c'],
-    'angebote' => (int)db()->query('SELECT COUNT(*) AS c FROM ride_offers WHERE aktiv = 1')->fetch()['c'],
-    'gesuche' => (int)db()->query("SELECT COUNT(*) AS c FROM ride_requests WHERE status = 'offen'")->fetch()['c'],
-    'fahrten' => (int)db()->query("SELECT COUNT(*) AS c FROM rides WHERE status IN ('reserviert','unterwegs')")->fetch()['c'],
-    'guthaben' => (float)db()->query('SELECT COALESCE(SUM(guthaben), 0) AS c FROM users')->fetch()['c'],
-];
-
-include __DIR__ . '/../header.php';
+$pageTitle = 'Start';
+$activePage = 'index';
+$u = current_user();
+$loc = event_location();
+$events = db()->query('SELECT * FROM events ORDER BY datum ASC LIMIT 6')->fetchAll();
+$notifs = [];
+if ($u) {
+    $st = db()->prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 12');
+    $st->execute([(int)$u['id']]);
+    $notifs = $st->fetchAll();
+}
+include __DIR__ . '/header.php';
 ?>
 
-<h1>⚙️ Admin-Backend</h1>
-<p class="muted">Eingeloggt als <?= h($u['username']) ?></p>
+<section class="hero">
+    <h1>🎉 Willkommen im <?= h(APP_NAME) ?></h1>
+    <p>Deine Party-App: Events entdecken, Tickets kaufen, an der Theke per QR bezahlen und Mitfahrten über den Radar organisieren.</p>
+    <?php if (!$u): ?>
+        <p style="margin-top:12px"><a class="btn" href="login.php">Jetzt einloggen</a> <a class="btn ghost" href="register.php">Konto erstellen</a></p>
+    <?php endif; ?>
+</section>
 
-<div class="grid">
-    <?php foreach ([
-        ['👥', 'Gästekartei', 'Benutzerdatenbank: alle Angaben in einer Zeile', 'gaeste.php'],
-        ['📍', 'Event-Location', 'Club-Standort auf der Karte festlegen', 'location.php'],
-        ['🎉', 'Events verwalten', 'Nächste Events pflegen', 'events.php'],
-        ['🗺️', 'Fahrten & Gesuche', 'Gelbe Streifen & Gesuche löschen', 'fahrten.php'],
-        ['📷', 'QR scannen (Theke)', 'Bezahlung per Besucher-QR', 'scan.php'],
-        ['📒', 'Transaktionen', 'Alle Kontobewegungen', 'transactions.php'],
-    ] as $item): ?>
-        <div class="card">
-            <h3><?= $item[0] ?> <?= $item[1] ?></h3>
-            <p class="muted"><?= $item[2] ?></p>
-            <a class="btn" href="<?= $item[3] ?>">Öffnen</a>
-        </div>
-    <?php endforeach; ?>
-</div>
+<?php if ($u):
+    $aktion = aktion_fuer_user($u);
+?>
+<?php if ($aktion): ?>
+    <div class="card aktion-tile center">
+        <h2>🎯 Aktion für dich: <?= h($aktion['titel']) ?></h2>
+        <p><?= h($aktion['beschreibung'] ?: 'Jetzt mitspielen und Party-Guthaben gewinnen!') ?></p>
+        <p>💰 Gewinn bis zu <strong><?= money((float)$aktion['preis']) ?></strong><?= (int)$aktion['freikarte_quote'] > 0 ? ' · oder eine 🎟️ Freikarte' : '' ?></p>
+        <a class="btn" href="spiel.php?id=<?= (int)$aktion['id'] ?>">Jetzt mitspielen</a>
+    </div>
+<?php endif; ?>
+<?php endif; ?>
+
+<?php if ($u && $notifs): ?>
+    <div class="card">
+        <h2>🔔 Benachrichtigungen</h2>
+        <?php foreach ($notifs as $n): ?>
+            <div class="notif <?= (int)$n['gelesen'] ? '' : 'unread' ?>">
+                <div><?= h($n['text']) ?></div>
+                <div class="time"><?= h(substr((string)$n['created_at'], 5, 11)) ?></div>
+            </div>
+        <?php endforeach; ?>
+        <form method="post" action="api_notif.php">
+            <button class="btn small ghost" type="submit">Alle als gelesen markieren</button>
+        </form>
+    </div>
+<?php endif; ?>
 
 <div class="card">
-    <h2>Übersicht</h2>
-    <div class="table-wrap">
-        <table class="list">
-            <tr><th>Nutzer</th><th>Events</th><th>Aktive Angebote</th><th>Offene Gesuche</th><th>Laufende Fahrten</th><th>Guthaben gesamt</th></tr>
-            <tr>
-                <td><?= $stats['nutzer'] ?></td>
-                <td><?= $stats['events'] ?></td>
-                <td><?= $stats['angebote'] ?></td>
-                <td><?= $stats['gesuche'] ?></td>
-                <td><?= $stats['fahrten'] ?></td>
-                <td><strong><?= money($stats['guthaben']) ?></strong></td>
-            </tr>
-        </table>
+    <h2>📍 Nächste Events</h2>
+    <p class="muted">Location: <strong><?= h($loc['name']) ?></strong></p>
+    <div class="grid">
+        <?php if (!$events): ?>
+            <p class="muted">Noch keine Events angelegt.</p>
+        <?php endif; ?>
+        <?php foreach ($events as $e): ?>
+            <div class="card event-card">
+                <span class="date"><?= h(date('d.m.Y', strtotime($e['datum']))) ?></span>
+                <h3><?= h($e['titel']) ?></h3>
+                <p><?= h($e['beschreibung']) ?></p>
+            </div>
+        <?php endforeach; ?>
     </div>
 </div>
 
-<?php include __DIR__ . '/../footer.php'; ?>
+<div class="grid">
+    <div class="card">
+        <h3>💳 An der Theke bezahlen</h3>
+        <p class="muted">QR-Code generieren, an der Kasse scannen lassen, Guthaben wird direkt abgebucht.</p>
+    </div>
+    <div class="card">
+        <h3>🗺️ Mitfahr-Radar</h3>
+        <p class="muted">Fahrten anbieten oder Gesuche einstellen – das Radar zeigt automatisch, wer auf deinem Weg wohnt.</p>
+    </div>
+    <div class="card">
+        <h3>💰 Guthaben</h3>
+        <p class="muted">Party-Guthaben aufladen per PayPal, Stripe oder Überweisung und flexibel nutzen.</p>
+    </div>
+</div>
+
+<?php include __DIR__ . '/footer.php'; ?>

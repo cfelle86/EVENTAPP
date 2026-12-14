@@ -24,6 +24,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
+gewinne_settle((int)$u['id']);
+$offeneGewinne = gewinne_offen((int)$u['id']);
+
 $st = db()->prepare('SELECT * FROM transactions WHERE user_id = ? ORDER BY id DESC LIMIT 50');
 $st->execute([(int)$u['id']]);
 $transactions = $st->fetchAll();
@@ -52,6 +55,20 @@ include __DIR__ . '/header.php';
     </div>
     <div class="hint">Demo-Aufladung. PayPal & Stripe (Zahlungsdienstleister) sowie manuelle Freigabe bei Überweisung werden im nächsten Schritt live eingebunden.</div>
 </div>
+
+<?php if ($offeneGewinne): ?>
+<div class="card">
+    <h2>🎯 Offene Gewinne</h2>
+    <p class="muted">Guthaben-Gewinne sind bereits im Kontostand enthalten – werden sie nicht rechtzeitig eingelöst, laufen sie ab und werden automatisch abgezogen.</p>
+    <div class="gewinn-liste">
+        <?php foreach ($offeneGewinne as $g): ?>
+            <div class="notif">
+                <div><?= $g['art'] === 'freikarte' ? '🎟️ Freikarte' : '💶 <strong>' . money((float)$g['betrag']) . '</strong>' ?> · <?= h($g['titel'] ?? 'Aktion') ?><?= $g['verfaellt_am'] ? ' · <span class="warn">verfällt: ' . h(substr((string)$g['verfaellt_am'], 5, 11)) . '</span>' : '' ?></div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+</div>
+<?php endif; ?>
 
 <div class="card">
     <h2>Zahlungsart ändern</h2>
