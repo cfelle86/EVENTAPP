@@ -43,10 +43,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $st->execute([$tid]);
         foreach ($st->fetchAll() as $b) {
             db()->prepare("UPDATE taxi_buchungen SET status = 'storniert', storno_gebuehr = 0 WHERE id = ?")->execute([(int)$b['id']]);
-            adjust_balance((int)$b['user_id'], (float)$b['preis'], 'taxi_storno', 'Tour #' . $tid . ' vom Club storniert \u2013 volle R\u00fcckerstattung');
+            adjust_balance((int)$b['user_id'], (float)$b['preis'], 'taxi_storno', 'Tour #' . $tid . ' vom Club storniert – volle Rückerstattung');
         }
         db()->prepare("UPDATE taxi_touren SET status = 'storniert' WHERE id = ?")->execute([$tid]);
-        set_flash('Tour #' . $tid . ' storniert \u2013 alle Buchungen voll erstattet.');
+        set_flash('Tour #' . $tid . ' storniert – alle Buchungen voll erstattet.');
         header('Location: taxi.php');
         exit;
     } elseif ($action === 'tour_abrechnen') {
@@ -58,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $summe += (float)$b['preis'];
         }
         db()->prepare("UPDATE taxi_touren SET status = 'abgerechnet' WHERE id = ?")->execute([$tid]);
-        set_flash('Tour #' . $tid . ' abgerechnet \u2013 Taxiunternehmen bekommt ' . money($summe) . ' von der Club-Kasse.');
+        set_flash('Tour #' . $tid . ' abgerechnet – Taxiunternehmen bekommt ' . money($summe) . ' von der Club-Kasse.');
         header('Location: taxi.php');
         exit;
     } elseif ($action === '5050') {
@@ -119,8 +119,8 @@ include __DIR__ . '/../header.php';
         <div class="fldrow">
             <div><label class="fld">Wenn Mindest-Plätze nicht erreicht</label>
                 <select name="mindest_modus">
-                    <option value="storno" <?= $S['mindest_modus'] === 'storno' ? 'selected' : '' ?>>Tour stornieren \u2013 alle bekommen alles zurück</option>
-                    <option value="club" <?= $S['mindest_modus'] === 'club' ? 'selected' : '' ?>>Tour fährt trotzdem \u2013 Club zahlt die Differenz</option>
+                    <option value="storno" <?= $S['mindest_modus'] === 'storno' ? 'selected' : '' ?>>Tour stornieren – alle bekommen alles zurück</option>
+                    <option value="club" <?= $S['mindest_modus'] === 'club' ? 'selected' : '' ?>>Tour fährt trotzdem – Club zahlt die Differenz</option>
                 </select>
             </div>
             <div><label class="fld">50/50: Alter von–bis</label>
@@ -156,7 +156,7 @@ include __DIR__ . '/../header.php';
                 <?= h(date('d.m.Y H:i', strtotime((string)$t['slot_start']))) ?> Uhr
                 <span class="badge"><?= $t['status'] ?></span>
                 <?php if ($plaetze > $S['plaetze_taxi']): ?><span class="badge">🚐 Bus-Shuttle</span><?php else: ?><span class="badge">🚕 Taxi</span><?php endif; ?>
-                <?php if ($unterMin): ?><span class="badge" style="background:#c4001d">⚠️ nur <?= $plaetze ?>/<?= (int)$S['min_teilnehmer'] ?> Plätze<?= $abgelaufen ? ' \u2013 ' . ($S['mindest_modus'] === 'storno' ? 'stornieren empfohlen!' : 'Club zahlt drauf') : '' ?></span><?php endif; ?>
+                <?php if ($unterMin): ?><span class="badge" style="background:#c4001d">⚠️ nur <?= $plaetze ?>/<?= (int)$S['min_teilnehmer'] ?> Plätze<?= $abgelaufen ? ' – ' . ($S['mindest_modus'] === 'storno' ? 'stornieren empfohlen!' : 'Club zahlt drauf') : '' ?></span><?php endif; ?>
             </h3>
             <p class="muted">
                 <?= count($buchungen) ?> Buchung(en) · <?= $plaetze ?> Plätze ·

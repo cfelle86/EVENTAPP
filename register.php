@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         db()->prepare(
             'INSERT INTO users (username, vorname, nachname, geburtsdatum, plz, ort, strasse, hausnummer, handynummer, geschlecht, zahlungsart, taxi_5050, guthaben, passwort_hash, is_admin, is_test, lat, lng, qr_token)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, 0, ?, ?, ?)'
-        )->execute([$username, $vorname, $nachname, $geburtsdatum, $plz, $ort, $strasse, $hausnummer, $handynummer, $geschlecht, $zahlungsart, password_hash($passwort, PASSWORD_DEFAULT), isset($_POST['taxi_5050']) ? 1 : 0, $lat, $lng, new_qr_token()]);
+        )->execute([$username, $vorname, $nachname, $geburtsdatum, $plz, $ort, $strasse, $hausnummer, $handynummer, $geschlecht, $zahlungsart, isset($_POST['taxi_5050']) ? 1 : 0, password_hash($passwort, PASSWORD_DEFAULT), $lat, $lng, new_qr_token()]);
         $id = (int)db()->lastInsertId();
         $_SESSION['user_id'] = $id;
         session_regenerate_id(true);

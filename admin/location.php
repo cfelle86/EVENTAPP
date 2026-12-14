@@ -168,6 +168,51 @@ function stilWechseln() {
 document.querySelectorAll('[name=radar_stil]').forEach(r => r.addEventListener('change', stilWechseln));
 stilWechseln();
 
+function demoBodyHtml(g, pv) {
+    const figSvg = function (g) {
+        if (g === 'W') {
+            return '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="4" r="2.4"/><path d="M12 7.2 L9.6 9 L6.8 20.5 L9.2 20.5 L10 23 L11.4 23 L12 20.9 L12.6 23 L14 23 L14.8 20.5 L17.2 20.5 L14.4 9 Z"/></svg>';
+        }
+        if (g === 'M') {
+            return '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="4" r="2.4"/><path d="M9.4 7.5 L14.6 7.5 L14.6 14 L13.8 14 L13.8 21 L12.4 21 L12.4 14.5 L11.6 14.5 L11.6 21 L10.2 21 L10.2 14 L9.4 14 Z"/></svg>';
+        }
+        return '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="4" r="2.4"/><rect x="9" y="7.5" width="6" height="6.5" rx="1.5"/><rect x="10.2" y="15" width="3.6" height="6.5" rx="1.2"/></svg>';
+    };
+    const emojiIcon = function (g) { return g === 'W' ? '👩' : (g === 'M' ? '👨' : '🧑'); };
+    const bodyIcon = function (g) { return g === 'W' ? '🚺' : (g === 'M' ? '🚹' : '🧍'); };
+    const gl = g.toLowerCase();
+    if (pv === 'b' || pv === 'c' || pv === 'd' || pv === 'f') return '<span class="body pv-' + pv + ' body-' + gl + '">' + figSvg(g) + '</span>';
+    if (pv === 'e') return '<span class="body pv-e body-' + gl + '">' + emojiIcon(g) + '</span>';
+    return '<span class="body pv-a body-' + gl + '">' + bodyIcon(g) + '</span>';
+}
+
+let testPins = [];
+function demoPinsEntfernen() {
+    testPins.forEach(function (m) { map.removeLayer(m); });
+    testPins = [];
+    map.getContainer().classList.remove('intro-live');
+}
+function demoPinsErstellen() {
+    demoPinsEntfernen();
+    const c = map.getCenter();
+    const pv = (document.querySelector('[name=radar_pin_stil]') || { value: 'a' }).value;
+    const geschlechter = ['W', 'M', 'D'];
+    const pending = {};
+    for (let i = 0; i < 6; i++) {
+        const lat = c.lat + (Math.random() - 0.5) * 0.07;
+        const lng = c.lng + (Math.random() - 0.5) * 0.1;
+        const g = geschlechter[Math.floor(Math.random() * 3)];
+        const betrag = 2 + Math.floor(Math.random() * 14);
+        const w = 104;
+        const html = '<div class="req-pin req-demo' + i + ' veiled"><div class="money">💶 ' + betrag + ' \u20ac</div><div class="chain">' + demoBodyHtml(g, pv) + '</div></div>';
+        const m = L.marker([lat, lng], { icon: L.divIcon({ className: '', html: html, iconSize: [w, 54], iconAnchor: [w / 2, 48] }) }).addTo(map);
+        testPins.push(m);
+        pending['demo' + i] = { lat: lat, lng: lng, done: false, passCount: 0 };
+    }
+    map.getContainer().classList.add('intro-live');
+    return pending;
+}
+
 let testHandle = null;
 document.getElementById('radar-test').onclick = function () {
     if (typeof startRadarIntro !== 'function') {
@@ -185,6 +230,7 @@ document.getElementById('radar-test').onclick = function () {
     const stilEl = document.querySelector('[name=radar_stil]:checked');
     const stil = String(stilEl ? Math.round(parseFloat(stilEl.value)) : 1);
     const dauer = val('radar_dauer', 4) > 0 ? val('radar_dauer', 4) : 4;
+    const demoPending = demoPinsErstellen();
     testHandle = startRadarIntro(map, {
         stil: parseInt(stil, 10),
         dauer: dauer,
@@ -198,9 +244,13 @@ document.getElementById('radar-test').onclick = function () {
         gegenlaeufer: Math.round(val('radar_gegenlaeufer', 8)),
         ringSpeed: val('radar_ring_speed', 1),
         ringe: Math.round(val('radar_ringe', 3)),
-        pending: {},
+        pending: demoPending,
         onReveal: function () {},
-        onEnd: function () { testHandle = null; document.getElementById('radar-test').textContent = '📡 Radar-Test starten'; }
+        onEnd: function () {
+            testHandle = null;
+            demoPinsEntfernen();
+            document.getElementById('radar-test').textContent = '📡 Radar-Test starten';
+        }
     });
     this.textContent = '⏹ Radar-Test stoppen';
 };

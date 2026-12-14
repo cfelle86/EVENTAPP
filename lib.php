@@ -625,7 +625,7 @@ function geburtstag_settings(): array
         'checkin_min' => max(1, (int)boerse_setting('geb_checkin_min', 3)),
         'nicht_erfuellt' => in_array($modus, ['zahlen', 'gueltig'], true) ? $modus : 'zahlen',
         'geschenk_aktiv' => (int)boerse_setting('geb_geschenk_aktiv', 1) === 1,
-        'geschenk' => boerse_setting('geb_geschenk', "\U0001F37E 1 Flasche Sekt f\u00fcr die Gruppe"),
+        'geschenk' => boerse_setting('geb_geschenk', "🍾 1 Flasche Sekt für die Gruppe"),
     ];
 }
 
@@ -946,8 +946,8 @@ function taxi_tour_buchen(array $u, string $richtung, string $slotUhr, int $zusa
         ->execute([(int)$tour['id'], (int)$u['id'], $personen, $preis, 'gebucht', $berechtigt]);
     adjust_balance((int)$u['id'], -$preis, 'taxi_reserviert', 'Partytaxi ' . ($richtung === 'hin' ? 'Hinfahrt' : 'Rückfahrt') . ' ' . $slotUhr . ' (' . ($echt ? 'Route' : 'Schätzung') . ')');
 
-    $preisKontext = $plaetzeBelegt > 0 ? ' Preis kann sich durch spätere Mitfahrer nur verringern.' : ' Voraussichtlicher Preis \u2013 er kann sich bei mehr Mitfahrern nur verringern.';
-    return ['ok' => true, 'msg' => '🚕 Gebucht: ' . ($richtung === 'hin' ? 'Hinfahrt' : 'Rückfahrt') . ' ' . $slotUhr . ' Uhr für ' . $personen . ' Person(en) \u2013 ' . money($preis) . ' reserviert.' . ($berechtigt ? ' 50/50-Berechtigung erkannt: nach der Fahrt bekommst du 50 % zurück (nach Bestätigung).' : '') . $preisKontext];
+    $preisKontext = $plaetzeBelegt > 0 ? ' Preis kann sich durch spätere Mitfahrer nur verringern.' : ' Voraussichtlicher Preis – er kann sich bei mehr Mitfahrern nur verringern.';
+    return ['ok' => true, 'msg' => '🚕 Gebucht: ' . ($richtung === 'hin' ? 'Hinfahrt' : 'Rückfahrt') . ' ' . $slotUhr . ' Uhr für ' . $personen . ' Person(en) – ' . money($preis) . ' reserviert.' . ($berechtigt ? ' 50/50-Berechtigung erkannt: nach der Fahrt bekommst du 50 % zurück (nach Bestätigung).' : '') . $preisKontext];
 }
 
 function taxi_buchungen_fuer_tour(int $tourId): array
@@ -995,7 +995,7 @@ function taxi_buchung_stornieren(int $buchungId, int $userId, array $S = null): 
     $st->execute([$buchungId, $userId]);
     $b = $st->fetch();
     if (!$b) return ['ok' => false, 'msg' => 'Buchung nicht gefunden oder bereits storniert.'];
-    if ($b['tour_status'] === 'abgerechnet') return ['ok' => false, 'msg' => 'Die Tour ist bereits abgerechnet \u2013 Storno nicht mehr möglich.'];
+    if ($b['tour_status'] === 'abgerechnet') return ['ok' => false, 'msg' => 'Die Tour ist bereits abgerechnet – Storno nicht mehr möglich.'];
 
     $frist = strtotime((string)$b['slot_start']) - $S['storno_frist_h'] * 3600;
     $gebuhr = time() < $frist ? 0.0 : $S['storno_gebuehr'];
