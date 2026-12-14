@@ -18,6 +18,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         set_setting('rad_auslauf_widerstand', (string)max(0.05, min(3.0, (float)($_POST['auslauf_widerstand'] ?? 0.05))));
         set_setting('rad_radius', (string)max(0, min(20, (float)($_POST['radius'] ?? 0))));
         set_setting('rad_inner_kreis', (string)max(10, min(40, (float)($_POST['inner_kreis'] ?? 40))));
+        set_setting('rad_innen_spitze', (string)max(0, min(10, (float)($_POST['innen_spitze'] ?? 0))));
+        set_setting('rad_innen_speiche', (string)max(0, min(10, (float)($_POST['innen_speiche'] ?? 0))));
+        set_setting('rad_kranz', (string)max(0, min(100, (float)($_POST['kranz'] ?? 100))));
+        set_setting('rad_rand_spitze', (string)max(0, min(10, (float)($_POST['rand_spitze'] ?? 0))));
         set_setting('rad_elast', (string)max(0.2, min(2.0, (float)($_POST['elast'] ?? 0.55))));
         set_setting('rad_elast_fein', (string)max(-0.1, min(0.1, (float)($_POST['elast_fein'] ?? 0))));
         set_setting('rad_modus', ($_POST['modus'] ?? 'natuerlich') === 'automatik' ? 'automatik' : 'natuerlich');
@@ -83,6 +87,10 @@ include __DIR__ . '/header.php';
         <label>Auslauf-Widerstand (0,05 = sehr lang ausrollen … 1,0 = normal … 3,0 = zügig stoppen): <input name="auslauf_widerstand" type="number" step="0.01" min="0.05" max="3" value="<?= $S['auslauf_widerstand'] ?>"></label>
         <label>Rad-Vergrößerung (0–20 %): <input name="radius" type="number" step="1" min="0" max="20" value="<?= $S['radius'] ?>"></label>
         <label>Innerer Kreis (% vom Radius, 10 = klein … 40 = Standard): <input name="inner_kreis" type="number" step="1" min="10" max="40" value="<?= $S['inner_kreis'] ?>"></label>
+        <label>Innen-Spitzen Länge (0 = aus … 10 % vom Radius): <input name="innen_spitze" type="number" step="0.5" min="0" max="10" value="<?= $S['innen_spitze'] ?>"></label>
+        <label>Innen-Speichen Länge (0 = aus … 10 % vom Radius): <input name="innen_speiche" type="number" step="0.5" min="0" max="10" value="<?= $S['innen_speiche'] ?>"></label>
+        <label>Steg-Kranz Größe (0 = deaktiviert … 100 %): <input name="kranz" type="number" step="5" min="0" max="100" value="<?= $S['kranz'] ?>"></label>
+        <label>Rand-Spitzen Länge (0 = aus … 10 % vom Radius): <input name="rand_spitze" type="number" step="0.5" min="0" max="10" value="<?= $S['rand_spitze'] ?>"></label>
         <label>Elastizität grob (0,2 = hart … 1,0 = elastisch … 2,0 = superspringend): <input name="elast" type="number" step="0.05" min="0.2" max="2" value="<?= $S['elast'] ?>"></label>
         <label>Elastizität Feinzustellung (−0,10 bis +0,10): <input name="elast_fein" type="number" step="0.01" min="-0.1" max="0.1" value="<?= $S['elast_fein'] ?>"></label>
         <label>Modus:
@@ -144,6 +152,14 @@ include __DIR__ . '/header.php';
         <input type="range" id="rad-radius" min="0" max="20" step="1" value="<?= $S['radius'] ?>"></div>
         <div class="regler"><label>Innerer Kreis (%): <strong id="rad-inner-wert"><?= $S['inner_kreis'] ?></strong></label>
         <input type="range" id="rad-inner" min="10" max="40" step="1" value="<?= $S['inner_kreis'] ?>"></div>
+        <div class="regler"><label>Innen-Spitzen (%): <strong id="rad-innsp-wert"><?= $S['innen_spitze'] ?></strong></label>
+        <input type="range" id="rad-innsp" min="0" max="10" step="0.5" value="<?= $S['innen_spitze'] ?>"></div>
+        <div class="regler"><label>Innen-Speichen (%): <strong id="rad-innspk-wert"><?= $S['innen_speiche'] ?></strong></label>
+        <input type="range" id="rad-innspk" min="0" max="10" step="0.5" value="<?= $S['innen_speiche'] ?>"></div>
+        <div class="regler"><label>Steg-Kranz (%): <strong id="rad-kranz-wert"><?= $S['kranz'] ?></strong></label>
+        <input type="range" id="rad-kranz" min="0" max="100" step="5" value="<?= $S['kranz'] ?>"></div>
+        <div class="regler"><label>Rand-Spitzen (%): <strong id="rad-rasp-wert"><?= $S['rand_spitze'] ?></strong></label>
+        <input type="range" id="rad-rasp" min="0" max="10" step="0.5" value="<?= $S['rand_spitze'] ?>"></div>
         <div class="regler"><label>Anfangs-Widerstand: <strong id="rad-startw-wert"><?= $S['start_widerstand'] ?></strong></label>
         <input type="range" id="rad-startw" min="0.2" max="3" step="0.05" value="<?= $S['start_widerstand'] ?>"></div>
         <div class="regler"><label>Schwerkraft: <strong id="rad-grav-wert"><?= $S['grav'] ?></strong></label>
@@ -168,6 +184,10 @@ window.RAD_WIDERSTAND = <?= (float)$S['widerstand'] ?>;
 window.RAD_AUSLAUF_W = <?= (float)$S['auslauf_widerstand'] ?>;
 window.RAD_RADIUS = <?= (float)$S['radius'] ?>;
 window.RAD_INNER = <?= (float)$S['inner_kreis'] ?>;
+window.RAD_INNER_SPITZE = <?= (float)$S['innen_spitze'] ?>;
+window.RAD_INNER_SPEICHE = <?= (float)$S['innen_speiche'] ?>;
+window.RAD_KRANZ = <?= (float)$S['kranz'] ?>;
+window.RAD_RAND_SPITZE = <?= (float)$S['rand_spitze'] ?>;
 window.RAD_BALL = <?= (float)$S['ball_groesse'] ?>;
 window.RAD_GRAV = <?= (float)$S['grav'] ?>;
 window.RAD_START_W = <?= (float)$S['start_widerstand'] ?>;
@@ -187,6 +207,10 @@ window.RAD_ELAST_FEIN = <?= (float)$S['elast_fein'] ?>;
     bind('rad-auslauf', 'RAD_AUSLAUF_W_LIVE', 'rad-auslauf-wert');
     bind('rad-radius', 'RAD_RADIUS_LIVE', 'rad-radius-wert');
     bind('rad-inner', 'RAD_INNER_LIVE', 'rad-inner-wert');
+    bind('rad-innsp', 'RAD_INNER_SPITZE_LIVE', 'rad-innsp-wert');
+    bind('rad-innspk', 'RAD_INNER_SPEICHE_LIVE', 'rad-innspk-wert');
+    bind('rad-kranz', 'RAD_KRANZ_LIVE', 'rad-kranz-wert');
+    bind('rad-rasp', 'RAD_RAND_SPITZE_LIVE', 'rad-rasp-wert');
     bind('rad-startw', 'RAD_START_W_LIVE', 'rad-startw-wert');
     bind('rad-grav', 'RAD_GRAV_LIVE', 'rad-grav-wert');
     bind('rad-ball', 'RAD_BALL_LIVE', 'rad-ball-wert');

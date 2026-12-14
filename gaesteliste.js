@@ -70,9 +70,34 @@
         if (isNaN(s) || s <= 0) s = 40;
         return Math.min(40, Math.max(10, s)) / 100;
     }
+    function innerSpitze() {
+        var s = parseFloat(window.RAD_INNER_SPITZE);
+        if (window.RAD_TEST && window.RAD_INNER_SPITZE_LIVE) s = parseFloat(window.RAD_INNER_SPITZE_LIVE);
+        if (isNaN(s) || s < 0) s = 0;
+        return Math.min(10, Math.max(0, s)) / 100;
+    }
+    function innerSpeiche() {
+        var s = parseFloat(window.RAD_INNER_SPEICHE);
+        if (window.RAD_TEST && window.RAD_INNER_SPEICHE_LIVE) s = parseFloat(window.RAD_INNER_SPEICHE_LIVE);
+        if (isNaN(s) || s < 0) s = 0;
+        return Math.min(10, Math.max(0, s)) / 100;
+    }
+    function kranzGroesse() {
+        var s = parseFloat(window.RAD_KRANZ);
+        if (window.RAD_TEST && window.RAD_KRANZ_LIVE) s = parseFloat(window.RAD_KRANZ_LIVE);
+        if (isNaN(s) || s < 0) s = 100;
+        return Math.min(100, Math.max(0, s)) / 100;
+    }
+    function randSpitze() {
+        var s = parseFloat(window.RAD_RAND_SPITZE);
+        if (window.RAD_TEST && window.RAD_RAND_SPITZE_LIVE) s = parseFloat(window.RAD_RAND_SPITZE_LIVE);
+        if (isNaN(s) || s < 0) s = 0;
+        return Math.min(10, Math.max(0, s)) / 100;
+    }
     var BALL_SCALE = Math.min(2, Math.max(1, parseFloat(window.RAD_BALL || '1.8') || 1.8));
     var ballRadius = BALL_STANDARD * BALL_SCALE;
     var trackR = rPeg - ballRadius - pegRadius;
+    var prAktiv = pegRadius, kranzAn = true, spitzeRand = 0, speicheIn = 0, spitzeIn = 0;
     function frischeBallGroesse() {
         var skal = radiusSkalierung();
         var noetig = Math.ceil(R0 * (1 + skal) * 2 + 8);
@@ -95,8 +120,17 @@
             s = Math.min(2, Math.max(1, parseFloat(window.RAD_BALL_LIVE) || BALL_SCALE));
         }
         ballRadius = BALL_STANDARD * s;
-        rInner = Math.max(0.05 * R, Math.min(innerKreis() * R, R - 2 * pegRadius - 2 * ballRadius - 0.02 * R));
-        trackR = rPeg - ballRadius - pegRadius;
+        prAktiv = pegRadius * kranzGroesse();
+        kranzAn = prAktiv > 0.5;
+        spitzeRand = Math.min(randSpitze() * R, 0.40 * R);
+        var wandR = Infinity;
+        if (kranzAn) wandR = rPeg - prAktiv;
+        if (spitzeRand > 1) wandR = Math.min(wandR, R - pegRadius - spitzeRand);
+        trackR = isFinite(wandR) ? (wandR - ballRadius - 2) : (R - ballRadius - 2);
+        rInner = Math.min(Math.max(innerKreis() * R, 0.05 * R), trackR - ballRadius - 0.02 * R);
+        var kanal = Math.max(10, trackR - rInner - ballRadius);
+        speicheIn = Math.min(innerSpeiche() * R, kanal * 0.55);
+        spitzeIn = Math.max(0, Math.min(innerSpitze() * R, kanal * 0.55 - speicheIn));
         mitteFont = '600 ' + Math.round(R * 0.07) + 'px sans-serif';
     }
     function auslaufWiderstand() {
@@ -213,9 +247,28 @@
 
     function pegs() {
         var list = [];
-        for (var i = 0; i < SEG_COUNT; i++) {
-            var a = i * SECTOR + wheelAngle;
-            list.push({ x: cx + rPeg * Math.cos(a), y: cy + rPeg * Math.sin(a) });
+        var i, a;
+        if (kranzAn) {
+            for (i = 0; i < SEG_COUNT; i++) {
+                a = i * SECTOR + wheelAngle;
+                list.push({ x: cx + rPeg * Math.cos(a), y: cy + rPeg * Math.sin(a), r: prAktiv });
+            }
+        }
+        if (spitzeIn > 1) {
+            var rTip = rInner + speicheIn + spitzeIn * 0.5;
+            var rT = Math.max(2, spitzeIn * 0.5);
+            for (i = 0; i < SEG_COUNT; i++) {
+                a = (i + 0.5) * SECTOR + wheelAngle;
+                list.push({ x: cx + rTip * Math.cos(a), y: cy + rTip * Math.sin(a), r: rT });
+            }
+        }
+        if (spitzeRand > 1) {
+            var rA = R - (kranzAn ? pegRadius : 0) - spitzeRand * 0.5;
+            var rR2 = Math.max(2, spitzeRand * 0.5);
+            for (i = 0; i < SEG_COUNT; i++) {
+                a = i * SECTOR + wheelAngle;
+                list.push({ x: cx + rA * Math.cos(a), y: cy + rA * Math.sin(a), r: rR2 });
+            }
         }
         return list;
     }
@@ -224,7 +277,7 @@
     radCanvas.width = cw; radCanvas.height = chh;
     var rctx = radCanvas.getContext('2d');
     var mitteFont = '600 ' + Math.round(R * 0.07) + 'px sans-serif';
-    var radGebautSkal = -1;
+    var radGebautSkal = '';
     function baueRad() {
         var labelFont = '700 ' + Math.max(10, Math.round(R * 0.055)) + 'px sans-serif';
         rctx.clearRect(0, 0, cw, chh);
@@ -254,24 +307,61 @@
             rctx.fillText(txt, 0.68 * R, 0);
             rctx.restore();
         }
-        rctx.fillStyle = '#22262f';
-        rctx.strokeStyle = '#ffffff';
-        rctx.lineWidth = 1;
-        for (var p = 0; p < SEG_COUNT; p++) {
-            var pa = p * SECTOR;
+        if (kranzAn) {
+            rctx.fillStyle = '#22262f';
+            rctx.strokeStyle = '#ffffff';
+            rctx.lineWidth = 1;
+            for (var p = 0; p < SEG_COUNT; p++) {
+                var pa = p * SECTOR;
+                rctx.beginPath();
+                rctx.arc(rPeg * Math.cos(pa), rPeg * Math.sin(pa), prAktiv, 0, twoPi);
+                rctx.fill();
+                rctx.stroke();
+            }
+        }
+        rctx.fillStyle = '#E53935';
+        function spitzeDreieck(rBasis, rSpitze, wa, breite) {
+            var bx3 = rBasis * Math.cos(wa), by3 = rBasis * Math.sin(wa);
+            var tx3 = rSpitze * Math.cos(wa), ty3 = rSpitze * Math.sin(wa);
+            var hx = -Math.sin(wa) * breite, hy = Math.cos(wa) * breite;
             rctx.beginPath();
-            rctx.arc(rPeg * Math.cos(pa), rPeg * Math.sin(pa), pegRadius, 0, twoPi);
+            rctx.moveTo(bx3 - hx, by3 - hy);
+            rctx.lineTo(bx3 + hx, by3 + hy);
+            rctx.lineTo(tx3, ty3);
+            rctx.closePath();
             rctx.fill();
-            rctx.stroke();
+        }
+        if (speicheIn > 1) {
+            rctx.strokeStyle = '#E53935';
+            rctx.lineWidth = Math.max(2, 0.006 * R);
+            rctx.lineCap = 'round';
+            for (var q = 0; q < SEG_COUNT; q++) {
+                var qa = (q + 0.5) * SECTOR;
+                rctx.beginPath();
+                rctx.moveTo(rInner * Math.cos(qa), rInner * Math.sin(qa));
+                rctx.lineTo((rInner + speicheIn) * Math.cos(qa), (rInner + speicheIn) * Math.sin(qa));
+                rctx.stroke();
+            }
+        }
+        if (spitzeIn > 1) {
+            var bw1 = Math.max(3, 0.008 * R);
+            for (var q2 = 0; q2 < SEG_COUNT; q2++) spitzeDreieck(rInner + speicheIn, rInner + speicheIn + spitzeIn, (q2 + 0.5) * SECTOR, bw1);
+        }
+        if (spitzeRand > 1) {
+            var bw2 = Math.max(3, 0.008 * R);
+            for (var q3 = 0; q3 < SEG_COUNT; q3++) spitzeDreieck(R - (kranzAn ? pegRadius : 0), R - (kranzAn ? pegRadius : 0) - spitzeRand, q3 * SECTOR, bw2);
         }
         rctx.restore();
-        radGebautSkal = radiusSkalierung();
+        radGebautSkal = radSignature();
+    }
+    function radSignature() {
+        return radiusSkalierung() + '|' + innerKreis() + '|' + spitzeIn + '|' + speicheIn + '|' + prAktiv + '|' + spitzeRand;
     }
     baueRad();
 
     function zeichne() {
         frischeBallGroesse();
-        if (radGebautSkal !== radiusSkalierung()) baueRad();
+        if (radGebautSkal !== radSignature()) baueRad();
         ctx.clearRect(0, 0, cw, chh);
         ctx.save();
         ctx.translate(cx, cy);
@@ -424,7 +514,7 @@
         for (var i = 0; i < pegList.length; i++) {
             var pdx = bx - pegList[i].x, pdy = by - pegList[i].y;
             var dist = Math.hypot(pdx, pdy);
-            var minD = ballRadius + pegRadius;
+            var minD = ballRadius + pegList[i].r;
             if (dist < minD && dist > 0.0001) {
                 var nx = pdx / dist, ny = pdy / dist;
                 bx = pegList[i].x + nx * minD;
@@ -440,6 +530,29 @@
                     schlag(600, Math.abs(vn4));
                 }
                 break;
+            }
+        }
+        if (speicheIn > 1) {
+            for (var j2 = 0; j2 < SEG_COUNT; j2++) {
+                var wa2 = (j2 + 0.5) * SECTOR + wheelAngle;
+                var ux2 = Math.cos(wa2), uy2 = Math.sin(wa2);
+                var t2 = (bx - cx) * ux2 + (by - cy) * uy2 - rInner;
+                t2 = Math.max(0, Math.min(speicheIn, t2));
+                var px2 = cx + (rInner + t2) * ux2, py2 = cy + (rInner + t2) * uy2;
+                var ddx = bx - px2, ddy = by - py2;
+                var dd = Math.hypot(ddx, ddy);
+                if (dd < ballRadius && dd > 0.0001) {
+                    var nx3 = ddx / dd, ny3 = ddy / dd;
+                    bx = px2 + nx3 * ballRadius;
+                    by = py2 + ny3 * ballRadius;
+                    var vn6 = vx * nx3 + vy * ny3;
+                    if (vn6 < 0) {
+                        vx -= (1 + E) * vn6 * nx3;
+                        vy -= (1 + E) * vn6 * ny3;
+                    }
+                    if (-vn6 > 60) schlag(700, Math.abs(vn6));
+                    break;
+                }
             }
         }
         var sp = Math.hypot(vx, vy);
