@@ -55,7 +55,7 @@
         return '';
     }
 
-    var BALL_STANDARD = 0.022 * R;
+    var BALL_STANDARD = 0.028 * R;
     var BALL_SCALE = Math.min(2.7, Math.max(0.7, parseFloat(window.RAD_BALL || '1.8') || 1.8));
     var ballRadius = BALL_STANDARD * BALL_SCALE;
     function frischeBallGroesse() {
@@ -378,8 +378,8 @@
                     vx -= (1 + E) * vn2 * ca2;
                     vy -= (1 + E) * vn2 * sa2;
                     var vn3 = vx * ca2 + vy * sa2;
-                    if (vn3 < 60) { vx += (60 - vn3) * ca2; vy += (60 - vn3) * sa2; }
-                    var jt = (Math.random() - 0.5) * 220;
+                    if (vn3 < 30) { vx += (30 - vn3) * ca2; vy += (30 - vn3) * sa2; }
+                    var jt = (Math.random() - 0.5) * 90;
                     vx += -sa2 * jt; vy += ca2 * jt;
                     schlag(950, Math.abs(vn2));
                 }
@@ -398,7 +398,7 @@
                         vx -= (1 + E) * vn4 * nx;
                         vy -= (1 + E) * vn4 * ny;
                     }
-                    var vj = (Math.random() - 0.5) * 150;
+                    var vj = (Math.random() - 0.5) * 100;
                     vx += -ny * vj; vy += nx * vj;
                     schlag(600, Math.abs(vn4));
                     break;
@@ -412,7 +412,8 @@
             var vtB = vx * (-sa3) + vy * ca3;
             var vrB = vx * ca3 + vy * sa3;
             var omegaB = vtB / r2;
-            if (Math.abs(omegaB) < 1.2 && Math.abs(vrB) < 35 && r2 < 0.84 * R) {
+            var unten = Math.sin(Math.atan2(dy2, dx2)) >= 0.5;
+            if (unten && Math.abs(omegaB) < 1.2 && Math.abs(vrB) < 35 && r2 < 0.84 * R) {
                 var rNeu = Math.min(0.90 * R, r2 + 0.55 * R * dt);
                 bx = cx + ca3 * rNeu;
                 by = cy + sa3 * rNeu;
@@ -423,7 +424,7 @@
                 omegaB = vtB / rNeu;
                 vrB = 0;
             }
-            if (Math.abs(omegaB - wheelVel) < 1.1 && Math.abs(vrB) < 35 && r2 >= 0.84 * R) {
+            if (unten && Math.abs(omegaB - wheelVel) < 1.1 && Math.abs(vrB) < 35 && r2 >= 0.84 * R) {
                 var aBall = Math.atan2(dy2, dx2);
                 var rel = (((aBall - wheelAngle) % twoPi) + twoPi) % twoPi;
                 var gelandet = Math.floor(rel / SECTOR) % SEG_COUNT;
