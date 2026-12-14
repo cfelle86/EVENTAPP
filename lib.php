@@ -320,3 +320,195 @@ function gewinne_offen(int $userId): array
     $st->execute([$userId]);
     return $st->fetchAll();
 }
+
+/* ================= DJ-Chart-Game ================= */
+
+function charts_offene_runde(): ?array
+{
+    $r = db()->query("SELECT * FROM charts_runden WHERE status = 'offen' ORDER BY id DESC LIMIT 1")->fetch();
+    if (!$r) return null;
+    $ids = array_values(array_filter(array_map('intval', explode(',', (string)$r['songs']))));
+    if (!$ids) return null;
+    $in = implode(',', $ids);
+    $songs = [];
+    foreach (db()->query("SELECT * FROM charts_songs WHERE id IN ($in)")->fetchAll() as $s) {
+        $songs[(int)$s['id']] = $s;
+    }
+    $r['songs_list'] = array_map(fn($i) => $songs[$i] ?? null, $ids);
+    return $r;
+}
+
+function charts_hat_gevoted(int $rundeId, int $userId): bool
+{
+    $st = db()->prepare('SELECT COUNT(*) AS c FROM charts_votes WHERE runde_id = ? AND user_id = ?');
+    $st->execute([$rundeId, $userId]);
+    return (int)$st->fetch()['c'] > 0;
+}
+
+function charts_gewinn_aktion(): array
+{
+    return [
+        'id' => 0,
+        'titel' => 'DJ-Chart-Game',
+        'gueltig_minuten' => max(5, (int)boerse_setting('charts_gueltig_minuten', 240)),
+        'einloesbar_bis' => null,
+        'freikarte_quote' => 0,
+    ];
+}
+
+function charts_payout(array $runde): int
+{
+    $gid = (int)($runde['gewinner_song_id'] ?? 0);
+    if ($gid <= 0) return 0;
+    $betrag = max(0, (float)boerse_setting('charts_gewinn', 2));
+    if ($betrag <= 0) return 0;
+    $st = db()->prepare('SELECT DISTINCT user_id FROM charts_votes WHERE runde_id = ? AND song_id = ?');
+    $st->execute([(int)$runde['id'], $gid]);
+    $n = 0;
+    foreach ($st->fetchAll() as $row) {
+        gewinn_erstellen((int)$row['user_id'], charts_gewinn_aktion(), null, 'guthaben', $betrag);
+        notify((int)$row['user_id'], 'charts', "🎵 Chart-Tipp richtig! " . money($betrag) . " Party-Guthaben gewonnen.");
+        $n++;
+    }
+    return $n;
+}
+
+/* ================= Börsencrash ================= */
+
+function boerse_setting(string $key, $default): string
+{
+    $st = db()->prepare('SELECT svalue FROM settings WHERE skey = ?');
+    $st->execute([$key]);
+    $row = $st->fetch();
+    return $row !== false ? (string)$row['svalue'] : (string)$default;
+}
+
+function boerse_settings(): array
+{
+    return [
+        'intervall' => max(10, (int)boerse_setting('boerse_intervall', 60)),
+        'boost' => max(0, (float)boerse_setting('boerse_boost', 10)) / 100,
+        'abkling' => max(0, (float)boerse_setting('boerse_abkling', 1)) / 100,
+        'sigma' => max(0, (float)boerse_setting('boerse_sigma', 1.5)) / 100,
+        'crash_schwelle' => max(1.05, (float)boerse_setting('boerse_crash_schwelle', 1.6)),
+        'crash_faktor' => max(0.2, min(0.99, (float)boerse_setting('boerse_crash_faktor', 0.65))),
+        'crash_chance' => max(1, min(100, (int)boerse_setting('boerse_crash_chance', 12))),
+        'max_faktor' => max(1.2, (float)boerse_setting('boerse_max_faktor', 2.5)),
+    ];
+}
+
+function boerse_tick(): void
+{
+    $jetzt = time();
+    $letzteStr = boerse_setting('boerse_letzter_tick', '');
+    $S = boerse_settings();
+    if ($letzteStr === '') {
+        set_setting('boerse_letzter_tick', date('Y-m-d H:i:s', $jetzt));
+        return;
+    }
+    $letzte = strtotime($letzteStr);
+    if ($letzte === false) {
+        set_setting('boerse_letzter_tick', date('Y-m-d H:i:s', $jetzt));
+        return;
+    }
+    if ($jetzt - $letzte < $S['intervall']) return;
+
+    $ticks = min(30, (int)floor(($jetzt - $letzte) / $S['intervall']));
+
+    $st = db()->prepare('SELECT drink_id, COUNT(*) AS c FROM boerse_kaeufe WHERE created_at > ? GROUP BY drink_id');
+    $st->execute([date('Y-m-d H:i:s', $letzte)]);
+    $kaeufeProDrink = [];
+    $kaeufeGesamt = 0;
+    foreach ($st->fetchAll() as $row) {
+        $kaeufeProDrink[(int)$row['drink_id']] = (int)$row['c'];
+        $kaeufeGesamt += (int)$row['c'];
+    }
+
+    $drinks = db()->query('SELECT * FROM boerse_drinks WHERE aktiv = 1')->fetchAll();
+    if (!$drinks) {
+        set_setting('boerse_letzter_tick', date('Y-m-d H:i:s', $jetzt));
+        return;
+    }
+
+    $insertKurs = db()->prepare('INSERT INTO boerse_kurse (drink_id, kurs, ereignis, created_at) VALUES (?, ?, ?, ?)');
+    $updateDrink = db()->prepare('UPDATE boerse_drinks SET kurs = ? WHERE id = ?');
+
+    for ($i = 0; $i < $ticks; $i++) {
+        $n = max(1, count($drinks));
+        $avg = $kaeufeGesamt / $n;
+        foreach ($drinks as $d) {
+            $kaeufe = ($i === 0) ? ($kaeufeProDrink[(int)$d['id']] ?? 0) : 0;
+            $basis = max(0.1, (float)$d['basispreis']);
+            $kurs = (float)$d['kurs'];
+            $minP = max(0.1, (float)$d['min_preis']);
+
+            $trend = $S['boost'] * log(1 + ($kaeufe / max($avg, 0.6)));
+            $ratio = $kurs / $basis;
+            $reversion = -$S['abkling'] * log(max(0.01, $ratio));
+            $noise = $S['sigma'] * (mt_rand(-100, 100) / 100);
+
+            $kurs *= (1 + $trend + $reversion + $noise);
+
+            $ereignis = null;
+            if ($ratio > $S['crash_schwelle'] && mt_rand(1, 100) <= $S['crash_chance']) {
+                $kurs *= $S['crash_faktor'];
+                $ereignis = 'CRASH';
+            }
+            $kurs = max($minP, min($basis * $S['max_faktor'], $kurs));
+            $kurs = round($kurs, 2);
+
+            if ($ereignis !== null || abs($kurs - (float)$d['kurs']) >= 0.005) {
+                $updateDrink->execute([$kurs, (int)$d['id']]);
+                $insertKurs->execute([(int)$d['id'], $kurs, $ereignis, date('Y-m-d H:i:s')]);
+            }
+            $d['kurs'] = $kurs;
+        }
+    }
+    set_setting('boerse_letzter_tick', date('Y-m-d H:i:s', $jetzt));
+}
+
+function boerse_kaufen(int $userId, int $drinkId): array
+{
+    $st = db()->prepare('SELECT * FROM boerse_drinks WHERE id = ? AND aktiv = 1');
+    $st->execute([$drinkId]);
+    $d = $st->fetch();
+    if (!$d) return ['ok' => false, 'error' => 'Getränk nicht verfügbar.'];
+    $kurs = (float)$d['kurs'];
+    $u = fetch_user($userId);
+    if (!$u) return ['ok' => false, 'error' => 'Konto nicht gefunden.'];
+    if ((float)$u['guthaben'] < $kurs) return ['ok' => false, 'error' => 'Nicht genug Guthaben.'];
+
+    db()->prepare('INSERT INTO boerse_kaeufe (drink_id, user_id, preis, created_at) VALUES (?, ?, ?, ?)')
+        ->execute([$drinkId, $userId, $kurs, date('Y-m-d H:i:s')]);
+    $neu = adjust_balance($userId, -$kurs, 'boerse_kauf', 'Börsencrash: ' . $d['name']);
+
+    $S = boerse_settings();
+    $neuerKurs = round(max((float)$d['min_preis'], min((float)$d['basispreis'] * $S['max_faktor'], $kurs * (1 + $S['boost']))), 2);
+    db()->prepare('UPDATE boerse_drinks SET kurs = ? WHERE id = ?')->execute([$neuerKurs, $drinkId]);
+
+    return ['ok' => true, 'kurs' => $kurs, 'neuer_kurs' => $neuerKurs, 'guthaben' => $neu];
+}
+
+function boerse_ereignis(int $drinkId, string $art): bool
+{
+    $faktoren = ['crash' => 0.65, 'happyhour' => 0.8, 'boom' => 1.25];
+    if (!isset($faktoren[$art])) return false;
+    $st = db()->prepare('SELECT * FROM boerse_drinks WHERE id = ?');
+    $st->execute([$drinkId]);
+    $d = $st->fetch();
+    if (!$d) return false;
+    $S = boerse_settings();
+    $kurs = (float)$d['kurs'] * $faktoren[$art];
+    $kurs = round(max((float)$d['min_preis'], min((float)$d['basispreis'] * $S['max_faktor'], $kurs)), 2);
+    db()->prepare('UPDATE boerse_drinks SET kurs = ? WHERE id = ?')->execute([$kurs, $drinkId]);
+    db()->prepare('INSERT INTO boerse_kurse (drink_id, kurs, ereignis, created_at) VALUES (?, ?, ?, ?)')
+        ->execute([$drinkId, $kurs, strtoupper($art), date('Y-m-d H:i:s')]);
+    return true;
+}
+
+function boerse_history(int $drinkId, int $limit = 30): array
+{
+    $st = db()->prepare('SELECT kurs, ereignis, created_at FROM boerse_kurse WHERE drink_id = ? ORDER BY id DESC LIMIT ' . (int)$limit);
+    $st->execute([$drinkId]);
+    return array_reverse($st->fetchAll());
+}

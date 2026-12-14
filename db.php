@@ -234,6 +234,49 @@ function sqlite_schema(): array
             verfaellt_am TEXT DEFAULT NULL,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         )",
+        "CREATE TABLE IF NOT EXISTS charts_songs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            titel TEXT NOT NULL,
+            kuenstler TEXT NOT NULL DEFAULT '',
+            aktiv INTEGER NOT NULL DEFAULT 1
+        )",
+        "CREATE TABLE IF NOT EXISTS charts_runden (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            songs TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'offen',
+            gewinner_song_id INTEGER DEFAULT NULL,
+            started_at TEXT NOT NULL DEFAULT (datetime('now')),
+            ended_at TEXT DEFAULT NULL
+        )",
+        "CREATE TABLE IF NOT EXISTS charts_votes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            runde_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            song_id INTEGER NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )",
+        "CREATE TABLE IF NOT EXISTS boerse_drinks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            basispreis REAL NOT NULL DEFAULT 2.5,
+            kurs REAL NOT NULL DEFAULT 2.5,
+            min_preis REAL NOT NULL DEFAULT 0.99,
+            aktiv INTEGER NOT NULL DEFAULT 1
+        )",
+        "CREATE TABLE IF NOT EXISTS boerse_kurse (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            drink_id INTEGER NOT NULL,
+            kurs REAL NOT NULL,
+            ereignis TEXT DEFAULT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )",
+        "CREATE TABLE IF NOT EXISTS boerse_kaeufe (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            drink_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            preis REAL NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )",
     ];
 }
 
@@ -403,6 +446,49 @@ function mysql_schema(): array
             code VARCHAR(64) NOT NULL DEFAULT '',
             status VARCHAR(12) NOT NULL DEFAULT 'offen',
             verfaellt_am DATETIME DEFAULT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS charts_songs (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            titel VARCHAR(160) NOT NULL,
+            kuenstler VARCHAR(160) NOT NULL DEFAULT '',
+            aktiv TINYINT NOT NULL DEFAULT 1
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS charts_runden (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            songs VARCHAR(120) NOT NULL,
+            status VARCHAR(12) NOT NULL DEFAULT 'offen',
+            gewinner_song_id INT DEFAULT NULL,
+            started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            ended_at DATETIME DEFAULT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS charts_votes (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            runde_id INT NOT NULL,
+            user_id INT NOT NULL,
+            song_id INT NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS boerse_drinks (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(80) NOT NULL,
+            basispreis DECIMAL(10,2) NOT NULL DEFAULT 2.5,
+            kurs DECIMAL(10,2) NOT NULL DEFAULT 2.5,
+            min_preis DECIMAL(10,2) NOT NULL DEFAULT 0.99,
+            aktiv TINYINT NOT NULL DEFAULT 1
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS boerse_kurse (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            drink_id INT NOT NULL,
+            kurs DECIMAL(10,2) NOT NULL,
+            ereignis VARCHAR(40) DEFAULT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS boerse_kaeufe (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            drink_id INT NOT NULL,
+            user_id INT NOT NULL,
+            preis DECIMAL(10,2) NOT NULL,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     ];

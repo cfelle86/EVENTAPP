@@ -604,3 +604,34 @@ label.fld { display: block; font-size: .8rem; color: var(--muted); margin-bottom
     #map { height: 55vh; }
     .inline-login input { width: 100px; }
 }
+
+/* ---- DJ-Chart-Game ---- */
+.chart-songs { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; }
+.song-btn {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    text-align: left; width: 100%;
+}
+.song-btn .muted { font-size: .82rem; }
+.song-btn:disabled { opacity: .45; cursor: default; }
+
+/* ---- Boersencrash ---- */
+.boerse-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px;
+    margin-bottom: 8px; background: var(--panel2); flex-wrap: wrap;
+}
+.boerse-row.crash { border-color: rgba(255, 92, 122, .6); }
+.boerse-info { flex: 1; min-width: 140px; }
+.boerse-kurs { text-align: right; min-width: 130px; }
+.boerse-kurs .kurs { font-size: 1.15rem; font-weight: 700; }
+.boerse-right { display: flex; align-items: center; gap: 10px; }
+.trend-up { color: #4ade80; font-size: .82rem; }
+.trend-down { color: #ff5c7a; font-size: .82rem; }
+.trend-flat { color: var(--muted); font-size: .82rem; }
+.spark { border-radius: 6px; background: rgba(0, 0, 0, .25); }
+.badge { font-size: .72rem; padding: 2px 8px; border-radius: 999px; font-weight: 700; }
+.badge-crash { background: rgba(255, 92, 122, .2); color: #ff5c7a; border: 1px solid rgba(255, 92, 122, .5); }
+.badge-boom { background: rgba(74, 222, 128, .15); color: #4ade80; border: 1px solid rgba(74, 222, 128, .5); }
+.badge-hh { background: rgba(255, 209, 102, .15); color: #ffd166; border: 1px solid rgba(255, 209, 102, .5); }
+
+.inline-edit { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }

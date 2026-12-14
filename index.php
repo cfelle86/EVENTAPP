@@ -25,6 +25,8 @@ include __DIR__ . '/header.php';
 
 <?php if ($u):
     $aktion = aktion_fuer_user($u);
+    $chartRunde = charts_offene_runde();
+    $boerseAktiv = (int)db()->query('SELECT COUNT(*) AS c FROM boerse_drinks WHERE aktiv = 1')->fetch()['c'];
 ?>
 <?php if ($aktion): ?>
     <div class="card aktion-tile center">
@@ -34,6 +36,22 @@ include __DIR__ . '/header.php';
         <a class="btn" href="spiel.php?id=<?= (int)$aktion['id'] ?>">Jetzt mitspielen</a>
     </div>
 <?php endif; ?>
+<?php endif; ?>
+
+<?php if ($u && $chartRunde): ?>
+    <div class="card aktion-tile center">
+        <h2>🎵 Welcher Song kommt als nächstes?</h2>
+        <p class="muted">Der DJ zeigt <?= count(array_filter($chartRunde['songs_list'])) ?> Songs – tipp richtig und gewinn Party-Guthaben!</p>
+        <a class="btn" href="charts.php">Zum DJ-Chart-Game</a>
+    </div>
+<?php endif; ?>
+
+<?php if ($u && $boerseAktiv > 0): ?>
+    <div class="card aktion-tile center">
+        <h2>📈 Börsencrash</h2>
+        <p class="muted">Getränke-Kurse steigen und crashen live – kauf schlau oder warte auf den Crash!</p>
+        <a class="btn" href="boerse.php">Zur Getränke-Börse</a>
+    </div>
 <?php endif; ?>
 
 <?php if ($u && $notifs): ?>
