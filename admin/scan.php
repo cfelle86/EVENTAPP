@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         header('Location: scan.php');
         exit;
-    } elseif ($action === 'lookup' && count($parts) === 3 && in_array($parts[0], ['MFR-PAY', 'MFR-RIDE', 'MFR-FREE', 'MFR-TICKET'], true)) {
+    } elseif ($action === 'lookup' && count($parts) === 3 && in_array($parts[0], ['MFR-PAY', 'MFR-RIDE', 'MFR-FREE', 'MFR-TICKET', 'MFR-OUT'], true)) {
         if ($parts[0] === 'MFR-PAY') {
             $st = db()->prepare('SELECT * FROM users WHERE id = ?');
             $st->execute([(int)$parts[1]]);
@@ -97,9 +97,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'lookup' && count($parts) === 3 && $parts[0] === 'MFR-BDAY') {
         $st = db()->prepare("SELECT p.*, u.vorname AS kind_vorname, u.username AS kind_username, e.titel AS event_titel
             FROM geburtstag_pakete p JOIN users u ON u.id = p.user_id LEFT JOIN events e ON e.id = p.event_id
-            WHERE p.id = ? AND p.qr_token = ?");
-        $st->execute([(int)$parts[1], $code]);
+            WHERE p.id = ?");
+        $st->execute([(int)$parts[1]]);
         $pk = $st->fetch();
+        if ($pk && !hash_equals((string)$pk['qr_token'], $parts[2])) {
+            $pk = false;
+        }
         if ($pk && in_array($pk['status'], ['offen', 'bestaetigt'], true)) {
             if ($pk['gueltig_bis'] && $pk['gueltig_bis'] < date('Y-m-d H:i:s')) {
                 set_flash('Dieses Geburtstags-Paket ist abgelaufen.', 'error');
@@ -141,9 +144,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'lookup' && count($parts) === 3 && $parts[0] === 'MFR-TICKET') {
         $st = db()->prepare("SELECT t.*, tt.name AS typ_name, tt.einlass_bis, tt.event_id AS typ_event_id, e.titel AS event_titel
             FROM tickets t LEFT JOIN ticket_typen tt ON tt.id = t.typ_id LEFT JOIN events e ON e.id = t.event_id
-            WHERE t.id = ? AND t.qr_token = ?");
-        $st->execute([(int)$parts[1], $code]);
+            WHERE t.id = ?");
+        $st->execute([(int)$parts[1]]);
         $tk = $st->fetch();
+        if (!$tk || !hash_equals((string)$tk['qr_token'], $parts[2])) {
+            $tk = false;
+        }
         if ($tk && $tk['status'] === 'gueltig') {
             $lookup = ['type' => 'ticket', 'ticket' => $tk];
             $lookupType = 'ticket';
@@ -172,8 +178,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
             }
-            db()->prepare("UPDATE tickets SET status = 'eingeloest' WHERE id = ?")->execute([$tid]);
+            db()->prepare("UPDATE tickets SET status = 'eingeloest', checkin_am = ? WHERE id = ?")->execute([date('Y-m-d H:i:s'), $tid]);
             set_flash('✅ Ticket "' . ($tk['typ_name'] ?? 'Ticket') . '" von ' . ($user ? $user['vorname'] : 'Nutzer #' . $tk['user_id']) . ' eingelöst. Eintritt gewähren.' . $hinweis);
+        }
+        header('Location: scan.php');
+        exit;
+    } elseif ($action === 'lookup' && count($parts) === 3 && $parts[0] === 'MFR-OUT') {
+        $st = db()->prepare('SELECT * FROM users WHERE id = ?');
+        $st->execute([(int)$parts[1]]);
+        $user = $st->fetch();
+        if ($user && hash_equals((string)$user['qr_token'], $parts[2])) {
+            $lookup = ['type' => 'ausgang', 'user' => $user];
+            $lookupType = 'ausgang';
+        } else {
+            set_flash('Unbekannter Ausgangs-QR-Code.', 'error');
+        }
+    } elseif ($action === 'checkout') {
+        $uid = (int)$_POST['user_id'];
+        if (checkout_erfassen($uid)) {
+            $target = fetch_user($uid);
+            set_flash('🚪 Ausgang erfasst: ' . ($target ? h(gender_age($target)) . ' ' . h($target['vorname'] . ' ' . $target['nachname']) : 'Nutzer #' . $uid) . ' ist gegangen.');
+        } else {
+            set_flash('Nutzer nicht gefunden.', 'error');
         }
         header('Location: scan.php');
         exit;
@@ -277,6 +303,25 @@ include __DIR__ . '/../header.php';
             <input type="hidden" name="action" value="einloesen_ticket">
             <input type="hidden" name="ticket_id" value="<?= (int)$lookup['ticket']['id'] ?>">
             <button class="btn ok" type="submit">✅ Ticket bestätigen (Eintritt gewähren)</button>
+        </form>
+    </div>
+<?php elseif ($lookupType === 'ausgang' && $lookup): ?>
+    <div class="card" style="max-width:560px">
+        <h2>🚪 Ausgang / Check-out</h2>
+        <p><strong><?= h(gender_age($lookup['user'])) ?> <?= h($lookup['user']['vorname'] . ' ' . $lookup['user']['nachname']) ?></strong>
+            (<?= h($lookup['user']['username']) ?>)</p>
+        <?php
+            $coHeute = db()->prepare('SELECT COUNT(*) AS c FROM checkouts WHERE user_id = ? AND erstellt_am >= ?');
+            $coHeute->execute([(int)$lookup['user']['id'], date('Y-m-d 00:00:00')]);
+            $coCount = (int)$coHeute->fetch()['c'];
+        ?>
+        <?php if ($coCount > 0): ?>
+            <p class="warn">⚠️ Diese Person wurde heute bereits <?= $coCount ?>× als gegangen erfasst.</p>
+        <?php endif; ?>
+        <form method="post" action="scan.php">
+            <input type="hidden" name="action" value="checkout">
+            <input type="hidden" name="user_id" value="<?= (int)$lookup['user']['id'] ?>">
+            <button class="btn ok" type="submit">✅ Ausgang bestätigen – Person ist raus</button>
         </form>
     </div>
 <?php elseif ($lookupType === 'ride' && $lookup): ?>

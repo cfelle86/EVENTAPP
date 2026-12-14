@@ -45,6 +45,9 @@ function ensure_columns(PDO $pdo): void
         ['ticket_typen', 'ziel_geschlecht', DB_DRIVER === 'mysql' ? "VARCHAR(4) NOT NULL DEFAULT 'alle'" : "TEXT NOT NULL DEFAULT 'alle'"],
         ['ticket_typen', 'ziel_alter_min', DB_DRIVER === 'mysql' ? 'INT NOT NULL DEFAULT 14' : 'INTEGER NOT NULL DEFAULT 14'],
         ['ticket_typen', 'ziel_alter_max', DB_DRIVER === 'mysql' ? 'INT NOT NULL DEFAULT 99' : 'INTEGER NOT NULL DEFAULT 99'],
+        ['tickets', 'checkin_am', DB_DRIVER === 'mysql' ? 'DATETIME DEFAULT NULL' : 'TEXT DEFAULT NULL'],
+        ['aktionen', 'ausspiel_prozent', DB_DRIVER === 'mysql' ? 'INT NOT NULL DEFAULT 100' : 'INTEGER NOT NULL DEFAULT 100'],
+        ['aktionen', 'wiederholungen', DB_DRIVER === 'mysql' ? 'INT NOT NULL DEFAULT 20' : 'INTEGER NOT NULL DEFAULT 20'],
     ];
     foreach ($spalten as [$tabelle, $spalte, $ddl]) {
         if (DB_DRIVER === 'mysql') {
@@ -348,6 +351,23 @@ function sqlite_schema(): array
             geantwortet_am TEXT DEFAULT NULL,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         )",
+        "CREATE TABLE IF NOT EXISTS stoerungen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            zone TEXT NOT NULL,
+            erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )",
+        "CREATE TABLE IF NOT EXISTS checkouts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            event_id INTEGER DEFAULT NULL,
+            erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )",
+        "CREATE TABLE IF NOT EXISTS aktion_views (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            aktion_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            angezeigt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )",
     ];
 }
 
@@ -601,6 +621,23 @@ function mysql_schema(): array
             status VARCHAR(16) NOT NULL DEFAULT 'eingeladen',
             geantwortet_am DATETIME DEFAULT NULL,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS stoerungen (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            zone VARCHAR(64) NOT NULL,
+            erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS checkouts (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            event_id INT DEFAULT NULL,
+            erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS aktion_views (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            aktion_id INT NOT NULL,
+            user_id INT NOT NULL,
+            angezeigt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     ];
 }

@@ -35,6 +35,7 @@ $navItems = [
             <?php if ((int)$u['is_admin']): ?>
                 <a class="btn small ghost" href="<?= $base ?>admin/index.php">⚙️ Admin</a>
             <?php endif; ?>
+            <a class="btn small ghost" href="<?= $base ?>stoerung.php" title="Störung melden">🚨</a>
             <a class="btn small ghost" href="<?= $base ?>einstellungen.php">⚙️</a>
             <a class="btn small ghost" href="<?= $base ?>logout.php">Logout</a>
         <?php else: ?>

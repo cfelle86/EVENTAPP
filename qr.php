@@ -23,6 +23,7 @@ foreach (tickets_meine((int)$u['id']) as $t) {
     if ($t['status'] === 'gueltig') { $ticket = $t; break; }
 }
 $ticketCode = $ticket ? 'MFR-TICKET:' . $ticket['id'] . ':' . $ticket['qr_token'] : null;
+$ausgangCode = schranke_aktiv() ? 'MFR-OUT:' . $u['id'] . ':' . $u['qr_token'] : null;
 
 include __DIR__ . '/header.php';
 ?>
@@ -84,6 +85,18 @@ include __DIR__ . '/header.php';
     </div>
 <?php endif; ?>
 
+<?php if ($ausgangCode): ?>
+    <div class="card center" style="max-width:520px;margin:18px auto 0">
+        <h2>🚪 Ausgang / Check-out</h2>
+        <p class="muted">Zeige diesen Code beim Verlassen der Location an der Ausgangs-Schranke.</p>
+        <div class="qrbox">
+            <div class="qr-code" id="ausgangqr"></div>
+            <div class="label">Ausgangs-QR</div>
+        </div>
+        <p class="muted" style="margin-top:12px;word-break:break-all"><?= h($ausgangCode) ?></p>
+    </div>
+<?php endif; ?>
+
 <div class="card" style="max-width:520px;margin:18px auto 0">
     <h3>So funktioniert's</h3>
     <p class="muted">1. Guthaben aufladen (Guthaben-Seite) → 2. QR an der Kasse scannen lassen → Betrag wird direkt vom Guthaben abgebucht. Das Guthaben ist nicht auszahlbar.</p>
@@ -100,6 +113,9 @@ new QRCode(document.getElementById('rideqr'), { text: <?= json_encode($rideCode)
 <?php endif; ?>
 <?php if ($ticketCode): ?>
 new QRCode(document.getElementById('ticketqr'), { text: <?= json_encode($ticketCode) ?>, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+<?php endif; ?>
+<?php if ($ausgangCode): ?>
+new QRCode(document.getElementById('ausgangqr'), { text: <?= json_encode($ausgangCode) ?>, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
 <?php endif; ?>
 </script>
 

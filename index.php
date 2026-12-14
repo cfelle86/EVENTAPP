@@ -25,6 +25,7 @@ include __DIR__ . '/header.php';
 
 <?php if ($u):
     $aktion = aktion_fuer_user($u);
+    if ($aktion) aktion_view_speichern((int)$aktion['id'], (int)$u['id']);
     $chartRunde = charts_offene_runde();
     $boerseAktiv = (int)db()->query('SELECT COUNT(*) AS c FROM boerse_drinks WHERE aktiv = 1')->fetch()['c'];
     $Sgeb = geburtstag_settings();

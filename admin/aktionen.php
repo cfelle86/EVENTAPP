@@ -26,6 +26,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'thema' => trim($_POST['thema'] ?? 'gemischt') ?: 'gemischt',
             'schwierigkeit' => in_array($_POST['schwierigkeit'] ?? '', array_keys($schwierigkeiten), true) ? $_POST['schwierigkeit'] : 'mittel',
             'limit_pro_tag' => max(1, min(50, (int)($_POST['limit_pro_tag'] ?? 1))),
+            'ausspiel_prozent' => max(1, min(100, (int)($_POST['ausspiel_prozent'] ?? 100))),
+            'wiederholungen' => max(0, min(200, (int)($_POST['wiederholungen'] ?? 20))),
             'ausspiel_von' => $_POST['ausspiel_von'] ?: null,
             'ausspiel_bis' => $_POST['ausspiel_bis'] ?: null,
             'einloesbar_bis' => $_POST['einloesbar_bis'] ?: null,
@@ -129,6 +131,8 @@ include __DIR__ . '/../header.php';
             <div><label class="fld">Gewinn € (Guthaben)</label><input type="number" name="preis" min="0" max="500" step="0.5" value="<?= (float)($edit['preis'] ?? 5) ?>"></div>
             <div><label class="fld">Quote Freikarten % (0–100)</label><input type="number" name="freikarte_quote" min="0" max="100" step="5" value="<?= (int)($edit['freikarte_quote'] ?? 30) ?>"></div>
             <div><label class="fld">Teilnahmen pro User/Tag</label><input type="number" name="limit_pro_tag" min="1" max="50" value="<?= (int)($edit['limit_pro_tag'] ?? 1) ?>"></div>
+            <div><label class="fld">Ausspiel an % der Zielgruppe (Zufall, 1–100)</label><input type="number" name="ausspiel_prozent" min="1" max="100" value="<?= (int)($edit['ausspiel_prozent'] ?? 100) ?>"></div>
+            <div><label class="fld">Max. Anzeigen pro Tag (Ignoriert-Erinnerungen)</label><input type="number" name="wiederholungen" min="0" max="200" value="<?= (int)($edit['wiederholungen'] ?? 20) ?>"></div>
         </div>
         <div class="fldrow3" style="margin-top:10px">
             <div><label class="fld">Quiz: Anzahl Fragen (Y)</label><input type="number" name="fragen_anzahl" min="1" max="20" value="<?= (int)($edit['fragen_anzahl'] ?? 5) ?>"></div>
@@ -172,7 +176,7 @@ include __DIR__ . '/../header.php';
     <h2>📋 Alle Aktionen (<?= count($aktionen) ?>)</h2>
     <div class="table-wrap">
         <table class="list">
-            <tr><th>ID</th><th>Titel</th><th>Typ</th><th>Zielgruppe</th><th>Gewinn</th><th>Zeit</th><th>Status</th><th></th></tr>
+            <tr><th>ID</th><th>Titel</th><th>Typ</th><th>Zielgruppe</th><th>Gewinn</th><th>Zeit</th><th>Ausspiel</th><th>Status</th><th></th></tr>
             <?php if (!$aktionen): ?><tr><td colspan="8" class="muted">Noch keine Aktionen.</td></tr><?php endif; ?>
             <?php foreach ($aktionen as $a): ?>
                 <tr>
@@ -182,6 +186,7 @@ include __DIR__ . '/../header.php';
                     <td><?= h($a['ziel_geschlecht']) ?> <?= (int)$a['ziel_alter_min'] ?>–<?= (int)$a['ziel_alter_max'] ?></td>
                     <td><?= money((float)$a['preis']) ?> / <?= (int)$a['freikarte_quote'] ?> % FK</td>
                     <td class="muted"><?= h($a['ausspiel_von'] ?: '–') ?>–<?= h($a['ausspiel_bis'] ?: '–') ?></td>
+                    <td class="muted"><?= (int)($a['ausspiel_prozent'] ?? 100) ?> %<?= (int)($a['wiederholungen'] ?? 20) < 20 ? ' · ' . (int)$a['wiederholungen'] . 'x' : '' ?></td>
                     <td><?= (int)$a['aktiv'] ? '<span class="chip">aktiv</span>' : '<span class="muted">aus</span>' ?></td>
                     <td style="white-space:nowrap">
                         <a class="btn small ghost" href="aktionen.php?edit=<?= (int)$a['id'] ?>">✏️</a>

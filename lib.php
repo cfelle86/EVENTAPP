@@ -258,9 +258,14 @@ function aktion_fuer_user(array $u): ?array
     foreach (aktionen_laden() as $a) {
         if (!aktion_passt_ziel($a, $u)) continue;
         if (!aktion_im_zeitfenster($a)) continue;
+        $prozent = (int)($a['ausspiel_prozent'] ?? 100);
+        if ($prozent < 100 && (crc32('mfr-aktion-' . $a['id'] . '-user-' . $u['id']) % 100) >= $prozent) continue;
         $st = db()->prepare("SELECT COUNT(*) AS c FROM spiel_teilnahmen WHERE user_id = ? AND aktion_id = ? AND started_at >= ?");
         $st->execute([(int)$u['id'], (int)$a['id'], date('Y-m-d 00:00:00')]);
         if ((int)$st->fetch()['c'] >= max(1, (int)$a['limit_pro_tag'])) continue;
+        $stV = db()->prepare("SELECT COUNT(*) AS c FROM aktion_views WHERE user_id = ? AND aktion_id = ? AND angezeigt_am >= ?");
+        $stV->execute([(int)$u['id'], (int)$a['id'], date('Y-m-d 00:00:00')]);
+        if ((int)$stV->fetch()['c'] > max(0, (int)($a['wiederholungen'] ?? 20))) continue;
         return $a;
     }
     return null;
@@ -711,4 +716,82 @@ function geburtstag_annahme_rest(array $gast, array $S): int
 {
     $ende = strtotime((string)$gast['created_at']) + $S['annahme_tage'] * 86400;
     return (int)floor(max(0, $ende - time()) / 86400);
+}
+
+function schranke_aktiv(): bool
+{
+    return boerse_setting('schranke_aktiv', '0') === '1';
+}
+
+function schranke_zonen(): array
+{
+    $roh = trim((string)boerse_setting('schranke_zonen', 'Kasse, Dancefloor, Balkon, WC, Biergarten, Eingang'));
+    if ($roh === '') return [];
+    $zonen = array_values(array_filter(array_map('trim', explode(',', $roh)), fn($z) => $z !== ''));
+    return $zonen ?: [];
+}
+
+function stoerung_melden(string $zone): array
+{
+    $zonen = schranke_zonen();
+    if (!in_array($zone, $zonen, true)) {
+        return ['ok' => false, 'msg' => 'Unbekannte Zone.'];
+    }
+    $letzter = $_SESSION['stoerung_last'] ?? 0;
+    if (time() - (int)$letzter < 120) {
+        $rest = 120 - (time() - (int)$letzter);
+        return ['ok' => false, 'msg' => 'Danke, deine Meldung ist bereits eingegangen. Nächste Meldung möglich in ' . $rest . ' Sekunden.'];
+    }
+    db()->prepare('INSERT INTO stoerungen (zone, erstellt_am) VALUES (?, ?)')->execute([$zone, date('Y-m-d H:i:s')]);
+    $_SESSION['stoerung_last'] = time();
+    return ['ok' => true, 'msg' => '🚨 Meldung für Zone "' . $zone . '" wurde anonym erfasst. Danke!'];
+}
+
+function checkout_erfassen(int $userId): bool
+{
+    $u = fetch_user($userId);
+    if (!$u) return false;
+    db()->prepare('INSERT INTO checkouts (user_id, event_id, erstellt_am) VALUES (?, NULL, ?)')->execute([$userId, date('Y-m-d H:i:s')]);
+    return true;
+}
+
+function noch_im_haus(): array
+{
+    $heute = date('Y-m-d');
+    $st = db()->prepare("SELECT t.user_id, t.checkin_am, tt.name AS typ_name, u.vorname, u.nachname, u.username, u.geschlecht, u.geburtsdatum, u.plz, u.ort, u.strasse, u.hausnummer
+        FROM tickets t LEFT JOIN ticket_typen tt ON tt.id = t.typ_id JOIN users u ON u.id = t.user_id
+        WHERE t.status = 'eingeloest' AND t.checkin_am >= ?");
+    $st->execute([$heute . ' 00:00:00']);
+    $drin = [];
+    foreach ($st->fetchAll() as $row) {
+        $drin[(int)$row['user_id']] = $row;
+    }
+    $st = db()->prepare('SELECT DISTINCT user_id FROM checkouts WHERE erstellt_am >= ?');
+    $st->execute([$heute . ' 00:00:00']);
+    foreach ($st->fetchAll() as $row) {
+        unset($drin[(int)$row['user_id']]);
+    }
+    ksort($drin);
+    return array_values($drin);
+}
+
+function stoerung_cluster(int $minuten = 120): array
+{
+    $st = db()->prepare("SELECT zone, COUNT(*) AS c FROM stoerungen WHERE erstellt_am >= ? GROUP BY zone ORDER BY c DESC");
+    $st->execute([date('Y-m-d H:i:s', time() - $minuten * 60)]);
+    return $st->fetchAll();
+}
+
+function stoerung_slots_heute(): array
+{
+    $st = db()->prepare("SELECT zone, substr(erstellt_am, 12, 2) AS stunde, CAST(substr(erstellt_am, 15, 1) AS INTEGER) / 3 AS drittel, COUNT(*) AS c
+        FROM stoerungen WHERE erstellt_am >= ?
+        GROUP BY zone, stunde, drittel ORDER BY stunde, zone");
+    $st->execute([date('Y-m-d 00:00:00')]);
+    return $st->fetchAll();
+}
+
+function aktion_view_speichern(int $aktionId, int $userId): void
+{
+    db()->prepare('INSERT INTO aktion_views (aktion_id, user_id, angezeigt_am) VALUES (?, ?, ?)')->execute([$aktionId, $userId, date('Y-m-d H:i:s')]);
 }
