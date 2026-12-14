@@ -606,7 +606,8 @@
             }
         } else {
             var aw = wheelAngle + (pocketOffset || 0);
-            if (Math.sin(aw) < -0.05) {
+            var haltMin = 0.45 - 0.5 * Math.min(1, Math.abs(wheelVel) / 4);
+            if (Math.sin(aw) < haltMin) {
                 isSettled = false;
                 pocketOffset = null;
                 vx = -Math.sin(aw) * wheelVel * trackR;
