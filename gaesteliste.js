@@ -68,6 +68,12 @@
         ballRadius = BALL_STANDARD * s;
         trackR = rPeg - ballRadius - pegRadius;
     }
+    function auslaufWiderstand() {
+        var a = parseFloat(window.RAD_AUSLAUF_W);
+        if (window.RAD_TEST && window.RAD_AUSLAUF_W_LIVE) a = parseFloat(window.RAD_AUSLAUF_W_LIVE);
+        if (isNaN(a) || a <= 0) a = 1;
+        return Math.min(3, Math.max(0.2, a));
+    }
     function elastizitaet() {
         var e = parseFloat(window.RAD_ELAST);
         var f = parseFloat(window.RAD_ELAST_FEIN);
@@ -437,7 +443,7 @@
         var speedBoost = 1 / (1 + 0.35 * intensityGrob);
         wheelVel *= Math.exp(-baseDecay * speedBoost * dt);
         if (Math.abs(wheelVel) < 1.2) {
-            var lin = 0.6 * dt;
+            var lin = 0.6 * auslaufWiderstand() * dt;
             if (Math.abs(wheelVel) <= lin) wheelVel = 0;
             else wheelVel -= (wheelVel > 0 ? lin : -lin);
         }

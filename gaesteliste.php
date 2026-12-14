@@ -120,6 +120,7 @@ if ($u) {
 window.RAD_DARF = <?= $u && $darf ? 'true' : 'false' ?>;
 window.RAD_STREAK = <?= (int)$streak ?>;
 window.RAD_WIDERSTAND = <?= (float)$S['widerstand'] ?>;
+window.RAD_AUSLAUF_W = <?= (float)$S['auslauf_widerstand'] ?>;
 window.RAD_BALL = <?= (float)$S['ball_groesse'] ?>;
 window.RAD_GRAV = <?= (float)$S['grav'] ?>;
 window.RAD_START_W = <?= (float)$S['start_widerstand'] ?>;
