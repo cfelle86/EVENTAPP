@@ -12,6 +12,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         set_setting('rad_widerstand', (string)max(0.2, min(3.0, (float)($_POST['widerstand'] ?? 1))));
         set_setting('rad_laufzeit', (string)max(0.5, min(3.0, (float)($_POST['laufzeit'] ?? 1))));
         set_setting('rad_empfindlichkeit', (string)max(0.5, min(2.5, (float)($_POST['empfindlichkeit'] ?? 1))));
+        set_setting('rad_ball_groesse', (string)max(0.7, min(1.5, (float)($_POST['ball_groesse'] ?? 1))));
+        set_setting('rad_elast', (string)max(0.05, min(0.95, (float)($_POST['elast'] ?? 0.55))));
+        set_setting('rad_elast_fein', (string)max(-0.1, min(0.1, (float)($_POST['elast_fein'] ?? 0))));
         set_setting('rad_modus', ($_POST['modus'] ?? 'natuerlich') === 'automatik' ? 'automatik' : 'natuerlich');
         set_setting('rad_auto_x', (string)max(2, (int)($_POST['auto_x'] ?? 25)));
         set_setting('rad_auto_y', (string)max(2, (int)($_POST['auto_y'] ?? 8)));
@@ -69,6 +72,9 @@ include __DIR__ . '/header.php';
         <label>Kugellager-Widerstand (0,2–3,0 – höher = Rad steht schneller still): <input name="widerstand" type="number" step="0.05" min="0.2" max="3" value="<?= $S['widerstand'] ?>"></label>
         <label>Standard Laufzeit-Faktor (0,5–3,0): <input name="laufzeit" type="number" step="0.1" min="0.5" max="3" value="<?= $S['laufzeit'] ?>"></label>
         <label>Standard Zug-Intensität (0,5–2,5): <input name="empfindlichkeit" type="number" step="0.1" min="0.5" max="2.5" value="<?= $S['empfindlichkeit'] ?>"></label>
+        <label>Ballgröße (0,7–1,5-fach, 1 = Standard): <input name="ball_groesse" type="number" step="0.05" min="0.7" max="1.5" value="<?= $S['ball_groesse'] ?>"></label>
+        <label>Elastizität grob (0,05 = hart … 0,95 = Gummiball): <input name="elast" type="number" step="0.05" min="0.05" max="0.95" value="<?= $S['elast'] ?>"></label>
+        <label>Elastizität Feinzustellung (−0,10 bis +0,10): <input name="elast_fein" type="number" step="0.01" min="-0.1" max="0.1" value="<?= $S['elast_fein'] ?>"></label>
         <label>Modus:
             <select name="modus">
                 <option value="natuerlich"<?= $S['modus'] === 'natuerlich' ? ' selected' : '' ?>>Natürlich (Ergebnis nach Ballphysik)</option>
@@ -117,7 +123,11 @@ include __DIR__ . '/header.php';
         <label>Widerstand: <strong id="rad-widerstand-wert"><?= $S['widerstand'] ?></strong></label>
         <input type="range" id="rad-test-widerstand" min="0.2" max="3" step="0.05" value="<?= $S['widerstand'] ?>">
         <label>Ballgröße: <strong id="rad-ball-wert"><?= $S['ball_groesse'] ?></strong></label>
-        <input type="range" id="rad-test-ball" min="0.02" max="0.08" step="0.005" value="<?= $S['ball_groesse'] ?>">
+        <input type="range" id="rad-test-ball" min="0.7" max="1.5" step="0.05" value="<?= $S['ball_groesse'] ?>">
+        <label>Elastizität grob: <strong id="rad-elast-wert"><?= $S['elast'] ?></strong></label>
+        <input type="range" id="rad-test-elast" min="0.05" max="0.95" step="0.05" value="<?= $S['elast'] ?>">
+        <label>Elastizität fein: <strong id="rad-elastfein-wert"><?= $S['elast_fein'] ?></strong></label>
+        <input type="range" id="rad-test-elastfein" min="-0.1" max="0.1" step="0.01" value="<?= $S['elast_fein'] ?>">
         <label>Laufzeit: <strong id="rad-laufzeit-wert"><?= $S['laufzeit'] ?></strong>×</label>
         <input type="range" id="rad-laufzeit" min="0.5" max="3" step="0.1" value="<?= $S['laufzeit'] ?>">
         <label>Zug-Intensität: <strong id="rad-sens-wert"><?= $S['empfindlichkeit'] ?></strong>×</label>
@@ -130,6 +140,8 @@ window.RAD_TEST = true;
 window.RAD_DARF = true;
 window.RAD_WIDERSTAND = <?= (float)$S['widerstand'] ?>;
 window.RAD_BALL = <?= (float)$S['ball_groesse'] ?>;
+window.RAD_ELAST = <?= (float)$S['elast'] ?>;
+window.RAD_ELAST_FEIN = <?= (float)$S['elast_fein'] ?>;
 (function () {
     var w = document.getElementById('rad-test-widerstand');
     if (w) w.addEventListener('input', function () {
@@ -142,6 +154,18 @@ window.RAD_BALL = <?= (float)$S['ball_groesse'] ?>;
         window.RAD_BALL_LIVE = b.value;
         var x = document.getElementById('rad-ball-wert');
         if (x) x.textContent = b.value;
+    });
+    var e = document.getElementById('rad-test-elast');
+    if (e) e.addEventListener('input', function () {
+        window.RAD_ELAST_LIVE = e.value;
+        var x = document.getElementById('rad-elast-wert');
+        if (x) x.textContent = e.value;
+    });
+    var ef = document.getElementById('rad-test-elastfein');
+    if (ef) ef.addEventListener('input', function () {
+        window.RAD_ELAST_FEIN_LIVE = ef.value;
+        var x = document.getElementById('rad-elastfein-wert');
+        if (x) x.textContent = ef.value;
     });
 })();
 </script>

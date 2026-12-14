@@ -1,4 +1,4 @@
-/* Gluecksrad: 35 Segmente, Ping-Pong-Ballphysik, Zieh-Geste */
+/* Gluecksrad: 35 Segmente, Ballphysik mit Schwerkraft, Elastizitaet und Stegen */
 (function () {
     'use strict';
     var canvas = document.getElementById('rad-canvas');
@@ -31,13 +31,7 @@
     var rInner = 0.40 * R;
     var rPeg = 0.93 * R;
     var pegRadius = 0.018 * R;
-    var BALL_FAKTOR = Math.min(0.08, Math.max(0.02, parseFloat(window.RAD_BALL || '0.04') || 0.04));
-    var ballRadius = BALL_FAKTOR * R;
-    function frischeBallGroesse() {
-        if (window.RAD_TEST && window.RAD_BALL_LIVE) {
-            ballRadius = Math.min(0.08, Math.max(0.02, parseFloat(window.RAD_BALL_LIVE) || BALL_FAKTOR)) * R;
-        }
-    }
+    var GRAV = 4.2 * R;
 
     function segFarbe(i) {
         if (i === 9 || i === 19 || i === 29) return '#1976D2';
@@ -50,14 +44,31 @@
         return '';
     }
 
-    var cfg = {
-        laufzeit: parseFloat(window.RAD_SLIDER_LAUFTZEIT || '1'),
-        sens: parseFloat(window.RAD_SLIDER_SENS || '1'),
-        widerstand: parseFloat(window.RAD_WIDERSTAND || '1')
-    };
+    var BALL_STANDARD = 0.04 * R;
+    var BALL_SCALE = Math.min(1.5, Math.max(0.7, parseFloat(window.RAD_BALL || '1') || 1));
+    var ballRadius = BALL_STANDARD * BALL_SCALE;
+    function frischeBallGroesse() {
+        var s = BALL_SCALE;
+        if (window.RAD_TEST && window.RAD_BALL_LIVE) {
+            s = Math.min(1.5, Math.max(0.7, parseFloat(window.RAD_BALL_LIVE) || BALL_SCALE));
+        }
+        ballRadius = BALL_STANDARD * s;
+    }
+    function elastizitaet() {
+        var e = parseFloat(window.RAD_ELAST);
+        var f = parseFloat(window.RAD_ELAST_FEIN);
+        if (window.RAD_TEST && window.RAD_ELAST_LIVE) e = parseFloat(window.RAD_ELAST_LIVE);
+        if (window.RAD_TEST && window.RAD_ELAST_FEIN_LIVE) f = parseFloat(window.RAD_ELAST_FEIN_LIVE);
+        if (isNaN(e)) e = 0.55;
+        if (isNaN(f)) f = 0;
+        return Math.min(0.95, Math.max(0.05, e + f));
+    }
+
+    var cfg = { laufzeit: 1, sens: 1 };
 
     var wheelAngle = 0, wheelVel = 0;
-    var ballAngle = 0, ballVel = 0, ballR = 0.94 * R, radialVel = 0;
+    var bx = cx, by = cy + 0.90 * R;
+    var vx = 0, vy = 0;
     var isSettled = false, pocketOffset = null;
     var isDragging = false;
     var startY = 0, lastY = 0, startTime = 0, lastTime = 0;
@@ -122,18 +133,19 @@
     if (sliderL) {
         sliderL.addEventListener('input', function () {
             cfg.laufzeit = parseFloat(sliderL.value);
-            $('rad-laufzeit-wert').textContent = sliderL.value;
+            var x = $('rad-laufzeit-wert');
+            if (x) x.textContent = sliderL.value;
         });
-        cfg.laufzeit = parseFloat(sliderL.value);
+        cfg.laufzeit = parseFloat(sliderL.value) || 1;
     }
     if (sliderS) {
         sliderS.addEventListener('input', function () {
             cfg.sens = parseFloat(sliderS.value);
-            $('rad-sens-wert').textContent = sliderS.value;
+            var x = $('rad-sens-wert');
+            if (x) x.textContent = sliderS.value;
         });
-        cfg.sens = parseFloat(sliderS.value);
+        cfg.sens = parseFloat(sliderS.value) || 1;
     }
-    if (window.RAD_WIDERSTAND) cfg.widerstand = parseFloat(window.RAD_WIDERSTAND);
 
     function api(action, data) {
         var body = new URLSearchParams();
@@ -210,14 +222,12 @@
         ctx.font = '600 ' + Math.round(R * 0.07) + 'px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('🎟️', cx, cy);
-        var bx = cx + ballR * Math.cos(ballAngle);
-        var by = cy + ballR * Math.sin(ballAngle);
+        ctx.fillText('🎡', cx, cy);
         ctx.save();
         ctx.shadowColor = 'rgba(0,0,0,.6)';
         ctx.shadowBlur = 8;
         ctx.shadowOffsetY = 3;
-        var grad = ctx.createRadialGradient(bx - ballRadius * 0.3, by - ballRadius * 0.3, ballRadius * 0.1, bx, by, ballRadius);
+        var grad = ctx.createRadialGradient(bx - ballRadius * 0.3, by - ballRadius * 0.35, ballRadius * 0.1, bx, by, ballRadius);
         grad.addColorStop(0, '#ff8a80');
         grad.addColorStop(0.5, '#E53935');
         grad.addColorStop(1, '#b71c1c');
@@ -291,9 +301,13 @@
         var rawIntensity = (0.45 * distFactor) + (0.40 * jerkFactor) + (0.15 * holdFactor);
         var intensity = Math.max(0.15, Math.min(1.0, rawIntensity * cfg.sens));
         wheelVel = (4 + intensity * 14) * Math.sqrt(cfg.laufzeit);
-        ballVel = -(7 + intensity * 18) * Math.sqrt(cfg.laufzeit);
-        ballR = 0.94 * R;
-        radialVel = 0;
+        var a0 = Math.random() * twoPi;
+        var r0 = 0.94 * R;
+        bx = cx + Math.cos(a0) * r0;
+        by = cy + Math.sin(a0) * r0;
+        var vt0 = -(7 + intensity * 18) * Math.sqrt(cfg.laufzeit) * r0;
+        vx = vt0 * (-Math.sin(a0));
+        vy = vt0 * Math.cos(a0);
         isSettled = false;
         pocketOffset = null;
         laeuft = true;
@@ -302,86 +316,120 @@
     });
 
     function physique(dt) {
-        frischeBallGroesse();
-        var wr = cfg.widerstand;
-        if (window.RAD_TEST && window.RAD_WIDERSTAND) {
-            wr = Math.min(3, Math.max(0.2, parseFloat(window.RAD_WIDERSTAND) || wr));
+        if (!isFinite(bx) || !isFinite(by) || !isFinite(vx) || !isFinite(vy)) {
+            bx = cx; by = cy + 0.90 * R; vx = 0; vy = 0;
         }
+        frischeBallGroesse();
+        var wr = parseFloat(window.RAD_WIDERSTAND);
+        if (isNaN(wr) || wr <= 0) wr = 1;
         var baseDecay = (0.42 * wr) / cfg.laufzeit;
         var intensityGrob = Math.min(1, Math.abs(wheelVel) / 18);
         var speedBoost = 1 / (1 + 0.35 * intensityGrob);
         wheelVel *= Math.exp(-baseDecay * speedBoost * dt);
         wheelAngle = (wheelAngle + wheelVel * dt) % twoPi;
         if (!isSettled) {
-            ballVel *= Math.exp(-(baseDecay * 1.15) * speedBoost * dt);
-            ballAngle += ballVel * dt;
-            var centrifugal = Math.min((ballVel * ballVel) * ballR * 0.08, 300);
-            var inwardPull = 260;
-            radialVel += (centrifugal - inwardPull) * dt;
-            radialVel *= Math.exp(-1.2 * dt);
-            ballR += radialVel * dt;
-            if (ballR > R - ballRadius) {
-                ballR = R - ballRadius;
-                radialVel = -(Math.abs(radialVel) * 0.45 + 15);
-                schlag(600, radialVel * 0.7);
+            var E = elastizitaet();
+            var ballDrag = 0.35 + 0.12 * wr;
+            vy += GRAV * dt;
+            var dF = Math.exp(-ballDrag * dt);
+            vx *= dF; vy *= dF;
+            bx += vx * dt; by += vy * dt;
+            var dx = bx - cx, dy = by - cy;
+            var r = Math.hypot(dx, dy) || 0.0001;
+            var ca = dx / r, sa = dy / r;
+            if (r < rPeg - 2) {
+                var vt = vx * (-sa) + vy * ca;
+                var vr = vx * ca + vy * sa;
+                vt += (wheelVel * r - vt) * Math.min(1, 4 * dt);
+                vx = vr * ca + vt * (-sa);
+                vy = vr * sa + vt * ca;
             }
-            if (ballR < rInner + ballRadius) {
-                ballR = rInner + ballRadius;
-                radialVel = Math.abs(radialVel) * 0.72 + 45;
-                ballVel += (Math.random() - 0.5) * 1.8;
-                schlag(950, radialVel);
+            if (r > R - ballRadius) {
+                bx = cx + ca * (R - ballRadius);
+                by = cy + sa * (R - ballRadius);
+                var vn = vx * ca + vy * sa;
+                if (vn > 0) {
+                    vx -= (1 + E) * vn * ca;
+                    vy -= (1 + E) * vn * sa;
+                    schlag(600, vn * 0.7);
+                }
             }
-            var bx = cx + ballR * Math.cos(ballAngle);
-            var by = cy + ballR * Math.sin(ballAngle);
+            r = Math.hypot(bx - cx, by - cy) || 0.0001;
+            if (r < rInner + ballRadius) {
+                var ca2 = (bx - cx) / r, sa2 = (by - cy) / r;
+                bx = cx + ca2 * (rInner + ballRadius);
+                by = cy + sa2 * (rInner + ballRadius);
+                var vn2 = vx * ca2 + vy * sa2;
+                if (vn2 < 0) {
+                    vx -= (1 + E) * vn2 * ca2;
+                    vy -= (1 + E) * vn2 * sa2;
+                    var vn3 = vx * ca2 + vy * sa2;
+                    if (vn3 < 60) { vx += (60 - vn3) * ca2; vy += (60 - vn3) * sa2; }
+                    var jt = (Math.random() - 0.5) * 220;
+                    vx += -sa2 * jt; vy += ca2 * jt;
+                    schlag(950, Math.abs(vn2));
+                }
+            }
             var pegList = pegs();
             for (var i = 0; i < pegList.length; i++) {
-                var dx = bx - pegList[i].x;
-                var dy = by - pegList[i].y;
-                var dist = Math.hypot(dx, dy);
-                if (dist < ballRadius + pegRadius && dist > 0.0001) {
-                    if (radialVel < -20) {
-                        schlag(600, 25);
-                        continue;
+                var pdx = bx - pegList[i].x, pdy = by - pegList[i].y;
+                var dist = Math.hypot(pdx, pdy);
+                var minD = ballRadius + pegRadius;
+                if (dist < minD && dist > 0.0001) {
+                    var nx = pdx / dist, ny = pdy / dist;
+                    bx = pegList[i].x + nx * minD;
+                    by = pegList[i].y + ny * minD;
+                    var vn4 = vx * nx + vy * ny;
+                    if (vn4 < 0) {
+                        vx -= (1 + E) * vn4 * nx;
+                        vy -= (1 + E) * vn4 * ny;
                     }
-                    var nx = dx / dist;
-                    var ny = dy / dist;
-                    var push = ballRadius + pegRadius;
-                    bx = pegList[i].x + nx * push;
-                    by = pegList[i].y + ny * push;
-                    ballR = Math.hypot(bx - cx, by - cy);
-                    ballAngle = Math.atan2(by - cy, bx - cx);
-                    radialVel = -radialVel * 0.65 - 30;
-                    ballVel += (Math.random() - 0.5) * 0.6;
-                    schlag(600, radialVel);
+                    var vj = (Math.random() - 0.5) * 150;
+                    vx += -ny * vj; vy += nx * vj;
+                    schlag(600, Math.abs(vn4));
                     break;
                 }
             }
-            if (Math.abs(ballVel) < 1.2 && Math.abs(radialVel) < 35 && ballR < 0.84 * R) {
-                radialVel = 0;
-                ballVel = wheelVel;
-                ballR = Math.min(0.90 * R, ballR + 0.55 * R * dt);
+            var sp = Math.hypot(vx, vy);
+            if (sp > 8000) { vx *= 8000 / sp; vy *= 8000 / sp; }
+            var dx2 = bx - cx, dy2 = by - cy;
+            var r2 = Math.hypot(dx2, dy2) || 0.0001;
+            var ca3 = dx2 / r2, sa3 = dy2 / r2;
+            var vtB = vx * (-sa3) + vy * ca3;
+            var vrB = vx * ca3 + vy * sa3;
+            var omegaB = vtB / r2;
+            if (Math.abs(omegaB) < 1.2 && Math.abs(vrB) < 35 && r2 < 0.84 * R) {
+                var rNeu = Math.min(0.90 * R, r2 + 0.55 * R * dt);
+                bx = cx + ca3 * rNeu;
+                by = cy + sa3 * rNeu;
+                vtB = wheelVel * rNeu;
+                vx = vtB * (-sa3);
+                vy = vtB * ca3;
+                r2 = rNeu;
+                omegaB = vtB / rNeu;
+                vrB = 0;
             }
-            if (Math.abs(ballVel) < 1.2 && Math.abs(ballVel - wheelVel) < 1.1 && Math.abs(radialVel) < 35 && ballR >= 0.84 * R) {
-                if (preset !== null && preset !== undefined) {
-                    var rel = (((ballAngle - wheelAngle) % twoPi) + twoPi) % twoPi;
-                    var gelandet = Math.floor(rel / SECTOR) % SEG_COUNT;
-                    if (gelandet !== preset) {
-                        ballAngle = wheelAngle + (preset + Math.random()) * SECTOR;
-                    }
+            if (Math.abs(omegaB - wheelVel) < 1.1 && Math.abs(vrB) < 35 && r2 >= 0.84 * R) {
+                var aBall = Math.atan2(dy2, dx2);
+                var rel = (((aBall - wheelAngle) % twoPi) + twoPi) % twoPi;
+                var gelandet = Math.floor(rel / SECTOR) % SEG_COUNT;
+                if (preset !== null && preset !== undefined && gelandet !== preset) {
+                    var aNeu = wheelAngle + (preset + Math.random()) * SECTOR;
+                    bx = cx + Math.cos(aNeu) * 0.90 * R;
+                    by = cy + Math.sin(aNeu) * 0.90 * R;
+                    rel = preset * SECTOR;
                 }
-                var rel2 = (((ballAngle - wheelAngle) % twoPi) + twoPi) % twoPi;
-                var seg = Math.floor(rel2 / SECTOR) % SEG_COUNT;
+                var seg = Math.floor(rel / SECTOR) % SEG_COUNT;
                 pocketOffset = (seg + 0.5) * SECTOR;
-                ballAngle = wheelAngle + pocketOffset;
-                ballR = 0.90 * R;
-                radialVel = 0;
-                ballVel = wheelVel;
+                bx = cx + Math.cos(wheelAngle + pocketOffset) * 0.90 * R;
+                by = cy + Math.sin(wheelAngle + pocketOffset) * 0.90 * R;
                 isSettled = true;
                 window._radSegment = seg;
             }
         } else {
-            ballAngle = wheelAngle + (pocketOffset || 0);
-            ballVel = wheelVel;
+            var aw = wheelAngle + (pocketOffset || 0);
+            bx = cx + Math.cos(aw) * 0.90 * R;
+            by = cy + Math.sin(aw) * 0.90 * R;
         }
     }
 
@@ -420,10 +468,10 @@
         box.hidden = false;
         if (seg === 9 || seg === 19 || seg === 29) {
             box.className = 'rad-ergebnis gewonnen';
-            box.textContent = 'TEST: Gewinn! (Feld ' + (seg + 1) + ' \u2013 im Test wird nichts gebucht)';
+            box.textContent = 'TEST: Gewinn! (Feld ' + (seg + 1) + ' – im Test wird nichts gebucht)';
         } else if (seg === 4 || seg === 14 || seg === 24 || seg === 34) {
             box.className = 'rad-ergebnis joker';
-            box.textContent = 'TEST: Joker \u2013 nochmal drehen (Feld ' + (seg + 1) + ')';
+            box.textContent = 'TEST: Joker – nochmal drehen (Feld ' + (seg + 1) + ')';
         } else {
             box.className = 'rad-ergebnis gesperrt';
             box.textContent = 'TEST: Niete (Feld ' + (seg + 1) + ')';
@@ -498,6 +546,14 @@
                             darf = false;
                         }
                     }
+                }).catch(function () {
+                    var box = $('rad-ergebnis');
+                    if (box) {
+                        box.hidden = false;
+                        box.className = 'rad-ergebnis gesperrt';
+                        box.textContent = 'Fehler beim Speichern.';
+                        darf = false;
+                    }
                 });
             }
         }
@@ -506,7 +562,7 @@
     }
 
     var sndBtn = $('rad-sound-btn');
-    function sndLabel() { if (sndBtn) sndBtn.textContent = muted ? '\uD83D\uDD07 Sound aus' : '\uD83D\uDD0A Sound an'; }
+    function sndLabel() { if (sndBtn) sndBtn.textContent = muted ? '🔇 Sound aus' : '🔊 Sound an'; }
     if (sndBtn) {
         sndLabel();
         sndBtn.addEventListener('click', function () {

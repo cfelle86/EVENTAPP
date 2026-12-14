@@ -2486,10 +2486,14 @@ function fahrer_gutschein(int $fahrerId): void
 
 function rad_settings(): array
 {
+    $ball = (float)boerse_setting('rad_ball_groesse', 1.0);
+    if ($ball > 0 && $ball < 0.7) { $ball = 1.0; }
     return [
         'aktiv' => boerse_setting('rad_aktiv', '1') === '1',
         'widerstand' => max(0.2, min(3.0, (float)boerse_setting('rad_widerstand', 1.0))),
-        'ball_groesse' => max(0.02, min(0.08, (float)boerse_setting('rad_ball_groesse', 0.04))),
+        'ball_groesse' => max(0.7, min(1.5, $ball)),
+        'elast' => max(0.05, min(0.95, (float)boerse_setting('rad_elast', 0.55))),
+        'elast_fein' => max(-0.1, min(0.1, (float)boerse_setting('rad_elast_fein', 0.0))),
         'laufzeit' => max(0.5, min(3.0, (float)boerse_setting('rad_laufzeit', 1.0))),
         'empfindlichkeit' => max(0.5, min(2.5, (float)boerse_setting('rad_empfindlichkeit', 1.0))),
         'modus' => boerse_setting('rad_modus', 'natuerlich') === 'automatik' ? 'automatik' : 'natuerlich',
