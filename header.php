@@ -15,6 +15,8 @@ $navItems = [
     'qr' => ['qr.php', '💳 Bezahlen'],
     'guthaben' => ['guthaben.php', '💰 Guthaben'],
     'bonus' => ['bonus.php', '⭐ Bonus'],
+    'karte' => ['getraenke.php', '🍹 Karte'],
+    'playroom' => ['playroom.php', '🎮 Playroom'],
 ];
 $goldModus = gold_aktiv($u);
 $bonusPunkte = $u ? bonus_stand((int)$u['id']) : 0;

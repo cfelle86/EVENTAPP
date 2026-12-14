@@ -69,6 +69,45 @@ if (!empty($uVerfall)) {
 </script>
 <?php endif; ?>
 
+<?php
+$playS = null;
+$playPopupZeigen = false;
+if (!empty($uVerfall)) {
+    $playS = play_settings();
+    if ($playS['aktiv']) {
+        $playPopupZeigen = empty($_COOKIE['mfr_play_popup']);
+    }
+}
+?>
+<?php if (!empty($uVerfall)): ?>
+<button class="scheine-dock-toggle" id="scheine-dock-toggle" type="button" title="Meine Gutscheine">🎟️</button>
+<script src="https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs/qrcode.min.js"></script>
+<script src="<?= $base ?>gutscheine.js?v=<?= filemtime(__DIR__ . '/gutscheine.js') ?>"></script>
+<?php endif; ?>
+<?php if ($playPopupZeigen && $playS): ?>
+<div class="wk-overlay" id="play-popup" hidden>
+    <div class="wk-karte play-popup-karte">
+        <h3>🎮 Lust auf ein kurzes Spiel?</h3>
+        <p>Nur 2 Minuten gegen jemand anderen – bei einem Sieg bekommst du einen Getränkegutschein im Wert von <strong><?= money($playS['wert']) ?></strong>!</p>
+        <a class="btn" href="<?= $base ?>playroom.php">Jetzt spielen! 🚀</a>
+        <button class="btn ghost" id="play-popup-spater" type="button">Später vielleicht</button>
+    </div>
+</div>
+<script>
+(function () {
+    var sek = <?= (int)$playS['popup_sek'] ?>;
+    setTimeout(function () {
+        var el = document.getElementById('play-popup');
+        if (!el) return;
+        el.hidden = false;
+        document.getElementById('play-popup-spater').onclick = function () {
+            el.hidden = true;
+            document.cookie = 'mfr_play_popup=1; path=/; max-age=21600';
+        };
+    }, sek * 1000);
+})();
+</script>
+<?php endif; ?>
 <?php if (!empty($uVerfall) && !empty($verfallListe)): ?>
 <script>window.MFR_GEWINNE=<?= json_encode(array_values($verfallListe)) ?>;window.MFR_JETZT=<?= json_encode(date('Y-m-d H:i:s')) ?>;window.MFR_BASE=<?= json_encode($base) ?>;</script>
 <script src="<?= $base ?>verfall.js?v=<?= filemtime(__DIR__ . '/verfall.js') ?>"></script>

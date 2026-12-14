@@ -447,6 +447,101 @@ function sqlite_schema(): array
             erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
             gezeigt_am TEXT DEFAULT NULL
         )",
+        "CREATE TABLE IF NOT EXISTS getraenke (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            kategorie TEXT NOT NULL DEFAULT 'sonstiges',
+            groesse TEXT NOT NULL DEFAULT '',
+            preis REAL NOT NULL DEFAULT 4.5,
+            emoji TEXT NOT NULL DEFAULT '',
+            aktiv INTEGER NOT NULL DEFAULT 1,
+            boerse INTEGER NOT NULL DEFAULT 0
+        )",
+        "CREATE TABLE IF NOT EXISTS bestellungen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            code_token TEXT NOT NULL,
+            zahlungsart TEXT NOT NULL DEFAULT 'guthaben',
+            trinkgeld REAL NOT NULL DEFAULT 0,
+            summe REAL NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'offen',
+            erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+            bezahlt_am TEXT DEFAULT NULL
+        )",
+        "CREATE TABLE IF NOT EXISTS bestellung_positionen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            bestellung_id INTEGER NOT NULL,
+            getraenk_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            preis REAL NOT NULL DEFAULT 0,
+            menge INTEGER NOT NULL DEFAULT 1
+        )",
+        "CREATE TABLE IF NOT EXISTS gutscheine (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            von_user_id INTEGER NOT NULL DEFAULT 0,
+            titel TEXT NOT NULL DEFAULT '',
+            wert REAL NOT NULL DEFAULT 0,
+            getraenk_id INTEGER DEFAULT NULL,
+            quelle TEXT NOT NULL DEFAULT 'admin',
+            qr_token TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'aktiv',
+            erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+            laeuft_ab TEXT NOT NULL
+        )",
+        "CREATE TABLE IF NOT EXISTS playroom_spiele (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            spiel TEXT NOT NULL,
+            user1 INTEGER NOT NULL,
+            user2 INTEGER DEFAULT NULL,
+            bot_modus INTEGER NOT NULL DEFAULT 0,
+            bot_plan TEXT DEFAULT NULL,
+            status TEXT NOT NULL DEFAULT 'wartet',
+            seed INTEGER NOT NULL DEFAULT 0,
+            punkte1 INTEGER DEFAULT NULL,
+            punkte2 INTEGER DEFAULT NULL,
+            ergebnis TEXT DEFAULT NULL,
+            gewinner_id INTEGER DEFAULT NULL,
+            chat_id INTEGER DEFAULT NULL,
+            erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+            fertig_am TEXT DEFAULT NULL
+        )",
+        "CREATE TABLE IF NOT EXISTS chats (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            spiel_id INTEGER DEFAULT NULL,
+            user1 INTEGER NOT NULL,
+            user2 INTEGER DEFAULT NULL,
+            bot_geschlecht TEXT NOT NULL DEFAULT 'W',
+            bot_alter INTEGER DEFAULT NULL,
+            status TEXT NOT NULL DEFAULT 'aktiv',
+            start_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+            letzte_typ1_am TEXT DEFAULT NULL,
+            letzte_typ2_am TEXT DEFAULT NULL,
+            countdown_bis TEXT DEFAULT NULL,
+            geschlossen_am TEXT DEFAULT NULL
+        )",
+        "CREATE TABLE IF NOT EXISTS chat_nachrichten (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            chat_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL DEFAULT 0,
+            text TEXT NOT NULL,
+            typ TEXT NOT NULL DEFAULT 'msg',
+            erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )",
+        "CREATE TABLE IF NOT EXISTS chat_blockierungen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            blockierter_id INTEGER NOT NULL,
+            erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )",
+        "CREATE TABLE IF NOT EXISTS chat_meldungen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            chat_id INTEGER DEFAULT NULL,
+            von_user INTEGER NOT NULL,
+            gegen_user INTEGER NOT NULL,
+            grund TEXT NOT NULL DEFAULT '',
+            erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )",
     ];
 }
 
@@ -781,6 +876,101 @@ function mysql_schema(): array
             status VARCHAR(16) NOT NULL DEFAULT 'freigegeben',
             erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             gezeigt_am DATETIME DEFAULT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS getraenke (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(64) NOT NULL,
+            kategorie VARCHAR(32) NOT NULL DEFAULT 'sonstiges',
+            groesse VARCHAR(16) NOT NULL DEFAULT '',
+            preis DOUBLE NOT NULL DEFAULT 4.5,
+            emoji VARCHAR(16) NOT NULL DEFAULT '',
+            aktiv INT NOT NULL DEFAULT 1,
+            boerse INT NOT NULL DEFAULT 0
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS bestellungen (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            code_token VARCHAR(64) NOT NULL,
+            zahlungsart VARCHAR(16) NOT NULL DEFAULT 'guthaben',
+            trinkgeld DOUBLE NOT NULL DEFAULT 0,
+            summe DOUBLE NOT NULL DEFAULT 0,
+            status VARCHAR(16) NOT NULL DEFAULT 'offen',
+            erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            bezahlt_am DATETIME DEFAULT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS bestellung_positionen (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            bestellung_id INT NOT NULL,
+            getraenk_id INT NOT NULL,
+            name VARCHAR(64) NOT NULL,
+            preis DOUBLE NOT NULL DEFAULT 0,
+            menge INT NOT NULL DEFAULT 1
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS gutscheine (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            von_user_id INT NOT NULL DEFAULT 0,
+            titel VARCHAR(128) NOT NULL DEFAULT '',
+            wert DOUBLE NOT NULL DEFAULT 0,
+            getraenk_id INT DEFAULT NULL,
+            quelle VARCHAR(32) NOT NULL DEFAULT 'admin',
+            qr_token VARCHAR(64) NOT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'aktiv',
+            erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            laeuft_ab DATETIME NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS playroom_spiele (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            spiel VARCHAR(32) NOT NULL,
+            user1 INT NOT NULL,
+            user2 INT DEFAULT NULL,
+            bot_modus INT NOT NULL DEFAULT 0,
+            bot_plan TEXT DEFAULT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'wartet',
+            seed INT NOT NULL DEFAULT 0,
+            punkte1 INT DEFAULT NULL,
+            punkte2 INT DEFAULT NULL,
+            ergebnis VARCHAR(255) DEFAULT NULL,
+            gewinner_id INT DEFAULT NULL,
+            chat_id INT DEFAULT NULL,
+            erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            fertig_am DATETIME DEFAULT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS chats (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            spiel_id INT DEFAULT NULL,
+            user1 INT NOT NULL,
+            user2 INT DEFAULT NULL,
+            bot_geschlecht VARCHAR(4) NOT NULL DEFAULT 'W',
+            bot_alter INT DEFAULT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'aktiv',
+            start_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            letzte_typ1_am DATETIME DEFAULT NULL,
+            letzte_typ2_am DATETIME DEFAULT NULL,
+            countdown_bis DATETIME DEFAULT NULL,
+            geschlossen_am DATETIME DEFAULT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS chat_nachrichten (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            chat_id INT NOT NULL,
+            user_id INT NOT NULL DEFAULT 0,
+            text TEXT NOT NULL,
+            typ VARCHAR(16) NOT NULL DEFAULT 'msg',
+            erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS chat_blockierungen (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            blockierter_id INT NOT NULL,
+            erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS chat_meldungen (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            chat_id INT DEFAULT NULL,
+            von_user INT NOT NULL,
+            gegen_user INT NOT NULL,
+            grund TEXT NOT NULL,
+            erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     ];
 }

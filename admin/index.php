@@ -37,6 +37,8 @@ include __DIR__ . '/../header.php';
         ['🎂', 'Geburtstags-Paket', 'Popup, Freunde einladen & Gruppen-Check-in', 'geburtstag.php'],
         ['⭐', 'Bonus-System', 'Punkte, Rangliste, Geschenke & Gold-Card', 'bonus.php'],
         ['💘', 'Herzblatt / Single-Party', 'Sticker-Nummern, Beamer-Nachrichten & Moderation', 'herzblatt.php'],
+        ['🎮', 'Playroom', 'Spiele, Gewinnhöhe, Bot-Quoten, Chat & Meldungen', 'playroom.php'],
+        ['🍹', 'Getränkekarte', 'Getränke verwalten, Massen-Preise, Börsen-Basis', 'getraenke.php'],
         ['🚫', 'Sperren', 'Störenfriede identifizieren & sperren', 'sperren.php'],
         ['📒', 'Transaktionen', 'Alle Kontobewegungen', 'transactions.php'],
     ] as $item): ?>

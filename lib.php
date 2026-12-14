@@ -1449,3 +1449,715 @@ function herz_stats(): array
     $wartend = (int)db()->query("SELECT COUNT(*) AS c FROM herz_nachrichten WHERE status = 'wartet'")->fetch()['c'];
     return ['gesamt' => $gesamt, 'umsatz' => $umsatz, 'wartend' => $wartend];
 }
+
+/* ===================== Playroom / Getraenkekarte / Gutscheine ===================== */
+
+function play_settings(): array
+{
+    $saetze = array_values(array_filter(array_map('trim', explode("\n", boerse_setting('play_bot_saetze', ''))), fn($s) => $s !== ''));
+    if (count($saetze) < 3) {
+        $saetze = [
+            'Danke für das Duell, das hat echt Spaß gemacht! 😄',
+            'Des war ja knapp, fast hätt i verlorn! 😅',
+            'gg, nächstes Spiel gehört mir aber wieder 😜',
+            'Wow, wie machstn das? Da komm i net mit haha',
+            'Ich muss kurz los, die Party ruft 🎉 Viel Spaß dir noch!',
+            'Du bist echt a starker Gegner, Respekt! 👍',
+            'Sorry, muss grad weg – melden mich beim nächsten Mal!',
+            'Warst heute einfach zu schnell für mi 😅',
+            'Danke fürs mitspielen, bis bald am Wochenende!',
+            'hätte beinahe gewonnen, dein letzter punkt war brutal',
+            'Das war Fairplay pur, gerne wieder! 👌',
+            'heast, next round gewinne i wieder, merk dir des 😂',
+            'Nächstes Wochenende bin ich wieder dabei, dann revanchiere ich mich!',
+            'Alter wie bist du denn so schnell?? 😳',
+            'War ne schöne Runde, lass uns bald nochmal zocken! 🍀',
+        ];
+    }
+    $fragen = array_values(array_filter(array_map('trim', explode("\n", boerse_setting('play_startfragen', ''))), fn($s) => $s !== ''));
+    if (count($fragen) < 1) {
+        $fragen = ['Na, auf was freust du dich heute Abend am meisten?'];
+    }
+    $nachfragen = array_values(array_filter(array_map('trim', explode("\n", boerse_setting('play_nachfragen', ''))), fn($s) => $s !== ''));
+    if (count($nachfragen) < 1) {
+        $nachfragen = [
+            'Noch da? 🙂 Worauf hast du gerade Lust?',
+            'Alles gut bei dir? Erzähl mal, was machst du so?',
+        ];
+    }
+    return [
+        'aktiv' => boerse_setting('play_aktiv', '1') === '1',
+        'wert' => max(0.5, (float)boerse_setting('play_prize_wert', 3)),
+        'minuten' => max(5, (int)boerse_setting('play_prize_minuten', 180)),
+        'popup_sek' => max(5, (int)boerse_setting('play_popup_sek', 45)),
+        'match_timeout' => max(10, (int)boerse_setting('play_match_timeout', 25)),
+        'sieg_erst' => min(100, max(0, (int)boerse_setting('play_bot_siegquote_erst', 20))),
+        'sieg_gutschein' => min(100, max(0, (int)boerse_setting('play_bot_siegquote_gutschein', 5))),
+        'chat_dauer' => max(1, (int)boerse_setting('play_chat_dauer', 4)),
+        'bot_saetze' => $saetze,
+        'startfragen' => $fragen,
+        'nachfragen' => $nachfragen,
+        'spiele' => [
+            'quiz' => boerse_setting('play_spiel_quiz', '1') === '1',
+            'beatdrop' => boerse_setting('play_spiel_beatdrop', '1') === '1',
+            'whack' => boerse_setting('play_spiel_whack', '1') === '1',
+            'flip' => boerse_setting('play_spiel_flip', '1') === '1',
+            'ballon' => boerse_setting('play_spiel_ballon', '1') === '1',
+        ],
+        'fahrer_wert' => max(0, (float)boerse_setting('play_fahrer_gutschein', 2.5)),
+        'fahrer_minuten' => max(30, (int)boerse_setting('play_fahrer_gutschein_minuten', 10080)),
+    ];
+}
+
+function getraenke_seed(): void
+{
+    if ((int)db()->query('SELECT COUNT(*) AS c FROM getraenke')->fetch()['c'] > 0) {
+        return;
+    }
+    $rows = [
+        ['Cola', 'softdrinks', '0,33 L', 4.50, '🥤'],
+        ['Fanta', 'softdrinks', '0,33 L', 4.50, '🥤'],
+        ['Sprite', 'softdrinks', '0,33 L', 4.50, '🥤'],
+        ['Spezi', 'softdrinks', '0,33 L', 4.50, '🥤'],
+        ['Apfelsaft', 'softdrinks', '0,33 L', 4.50, '🧃'],
+        ['Helles', 'bier', '0,5 L', 4.50, '🍺'],
+        ['Weizen', 'bier', '0,5 L', 4.50, '🍺'],
+        ['Radler', 'bier', '0,5 L', 4.50, '🍺'],
+        ['Alkoholfrei', 'bier', '0,5 L', 4.50, '🍺'],
+        ['Wasser still', 'wasser', '0,2 L', 2.00, '💧'],
+        ['Wasser sprudel', 'wasser', '0,2 L', 2.00, '💧'],
+        ['Aperol Spritz', 'cocktails', '0,3 L', 8.90, '🍹'],
+        ['Hugo', 'cocktails', '0,3 L', 8.50, '🍸'],
+        ['Lillet Wild Berry', 'cocktails', '0,3 L', 9.50, '🍹'],
+        ['Caipirinha', 'cocktails', '0,3 L', 9.90, '🥃'],
+        ['Sex on the Beach', 'cocktails', '0,3 L', 10.50, '🍹'],
+        ['Energy', 'energy', '0,25 L', 3.50, '⚡'],
+        ['Sekt', 'sekt', '0,1 L', 4.50, '🍾'],
+    ];
+    $st = db()->prepare('INSERT INTO getraenke (name, kategorie, groesse, preis, emoji, aktiv, boerse) VALUES (?, ?, ?, ?, ?, 1, 0)');
+    foreach ($rows as $r) {
+        $st->execute([$r[0], $r[1], $r[2], $r[3], $r[4]]);
+    }
+}
+
+function getraenke_alle(bool $nurAktive = true): array
+{
+    getraenke_seed();
+    $sql = 'SELECT * FROM getraenke' . ($nurAktive ? ' WHERE aktiv = 1' : '') . ' ORDER BY kategorie, preis, name';
+    return db()->query($sql)->fetchAll();
+}
+
+function gutschein_erstellen(int $empfaenger, string $titel, float $wert, int $minuten, int $vonUser = 0, ?int $getraenkId = null, string $quelle = 'admin'): int
+{
+    $st = db()->prepare('INSERT INTO gutscheine (user_id, von_user_id, titel, wert, getraenk_id, quelle, qr_token, status, erstellt_am, laeuft_ab) VALUES (?, ?, ?, ?, ?, ?, ?, \'aktiv\', ?, ?)');
+    $st->execute([
+        $empfaenger, $vonUser, $titel, $wert, $getraenkId, $quelle, new_qr_token(),
+        date('Y-m-d H:i:s'), date('Y-m-d H:i:s', time() + max(1, $minuten) * 60),
+    ]);
+    $id = (int)db()->lastInsertId();
+    notify($empfaenger, 'gutschein', '🎁 Neuer Gutschein: ' . $titel . ' (' . money($wert) . ')', 'guthaben.php');
+    return $id;
+}
+
+function gutscheine_settle(): void
+{
+    $now = date('Y-m-d H:i:s');
+    $rows = db()->query("SELECT * FROM gutscheine WHERE status = 'aktiv' AND laeuft_ab < " . (DB_DRIVER === 'mysql' ? "'" . $now . "'" : "'" . $now . "'"))->fetchAll();
+    if (!$rows) {
+        return;
+    }
+    foreach ($rows as $g) {
+        db()->prepare("UPDATE gutscheine SET status = 'abgelaufen' WHERE id = ?")->execute([(int)$g['id']]);
+        if ((int)$g['von_user_id'] > 0 && (float)$g['wert'] > 0) {
+            adjust_balance((int)$g['von_user_id'], (float)$g['wert'], 'gutschein_verfall', 'Gutschein abgelaufen (Rückvergütung): ' . $g['titel']);
+        }
+    }
+}
+
+function gutscheine_meine(int $userId): array
+{
+    gutscheine_settle();
+    $st = db()->prepare("SELECT * FROM gutscheine WHERE user_id = ? AND status = 'aktiv' ORDER BY laeuft_ab ASC");
+    $st->execute([$userId]);
+    return $st->fetchAll();
+}
+
+function play_blockiert(int $a, int $b): bool
+{
+    $st = db()->prepare('SELECT COUNT(*) AS c FROM chat_blockierungen WHERE (user_id = ? AND blockierter_id = ?) OR (user_id = ? AND blockierter_id = ?)');
+    $st->execute([$a, $b, $b, $a]);
+    return (int)$st->fetch()['c'] > 0;
+}
+
+function play_guthaben_verdient(int $userId): int
+{
+    $st = db()->prepare("SELECT COUNT(*) AS c FROM gutscheine WHERE user_id = ? AND quelle = 'playroom'");
+    $st->execute([$userId]);
+    return (int)$st->fetch()['c'];
+}
+
+function play_bot_plan(int $seed): array
+{
+    $x = $seed % 2147483647;
+    if ($x <= 0) {
+        $x += 2147483646;
+    }
+    $flags = [];
+    for ($i = 0; $i < 5; $i++) {
+        $x = ($x * 1103515245 + 12345) % 2147483648;
+        $flags[] = ($x % 100) < 55 ? 1 : 0;
+    }
+    return $flags;
+}
+
+function play_bot_label_fuer(array $user, int $seed): array
+{
+    $g = $user['geschlecht'] === 'M' ? 'W' : ($user['geschlecht'] === 'W' ? 'M' : 'W');
+    return ['geschlecht' => $g, 'alter' => 18 + ($seed % 8)];
+}
+
+function play_aktiv_game(int $userId, string $spiel): ?array
+{
+    $st = db()->prepare("SELECT * FROM playroom_spiele WHERE spiel = ? AND status IN ('wartet','laeuft') AND (user1 = ? OR user2 = ?) ORDER BY id DESC LIMIT 1");
+    $st->execute([$spiel, $userId, $userId]);
+    $row = $st->fetch();
+    return $row ?: null;
+}
+
+function play_start(array $u, string $spiel, ?array $S = null): array
+{
+    $S = $S ?: play_settings();
+    db()->prepare("UPDATE playroom_spiele SET status = 'verfallen' WHERE status = 'wartet' AND erstellt_am < ?")->execute([date('Y-m-d H:i:s', time() - 900)]);
+    $bestehend = play_aktiv_game((int)$u['id'], $spiel);
+    if ($bestehend) {
+        return ['game' => $bestehend, 'neu' => false];
+    }
+    $st = db()->prepare("SELECT * FROM playroom_spiele WHERE spiel = ? AND status = 'wartet' AND bot_modus = 0 AND user1 <> ? AND erstellt_am >= ? ORDER BY id ASC LIMIT 1");
+    $st->execute([$spiel, (int)$u['id'], date('Y-m-d H:i:s', time() - 600)]);
+    $gegner = $st->fetch();
+    if ($gegner && !play_blockiert((int)$gegner['user1'], (int)$u['id'])) {
+        db()->prepare("UPDATE playroom_spiele SET user2 = ?, status = 'laeuft' WHERE id = ?")->execute([(int)$u['id'], (int)$gegner['id']]);
+        notify((int)$gegner['user1'], 'playroom', '🎮 Dein Gegner ist da – das Spiel kann losgehen!', 'playroom.php');
+        $neu = play_game_by_id((int)$gegner['id']);
+        return ['game' => $neu, 'neu' => true];
+    }
+    db()->prepare('INSERT INTO playroom_spiele (spiel, user1, bot_modus, status, seed, erstellt_am) VALUES (?, ?, 0, \'wartet\', ?, ?)')
+        ->execute([$spiel, (int)$u['id'], random_int(100000, 999999), date('Y-m-d H:i:s')]);
+    $id = (int)db()->lastInsertId();
+    return ['game' => play_game_by_id($id), 'neu' => true];
+}
+
+function play_game_by_id(int $id): ?array
+{
+    $st = db()->prepare('SELECT * FROM playroom_spiele WHERE id = ?');
+    $st->execute([$id]);
+    $row = $st->fetch();
+    return $row ?: null;
+}
+
+function play_plan_decodieren(?string $plan): array
+{
+    $out = ['typ' => null, 'plan' => [], 's1' => 0, 's2' => 0, 'p1' => -1, 'p2' => -1, 'f1' => 0, 'f2' => 0, 'joinat' => null];
+    if (!$plan) {
+        return $out;
+    }
+    $j = json_decode($plan, true);
+    if (is_array($j)) {
+        return array_merge($out, $j);
+    }
+    return $out;
+}
+
+function play_plan_speichern(int $spielId, array $plan): void
+{
+    db()->prepare('UPDATE playroom_spiele SET bot_plan = ? WHERE id = ?')->execute([json_encode($plan), $spielId]);
+}
+
+function play_quiz_fragen(int $seed, int $n = 12): array
+{
+    $rows = db()->query('SELECT id, frage, antwort_a, antwort_b, antwort_c, antwort_d, richtig FROM quiz_fragen ORDER BY id')->fetchAll();
+    if (!$rows) {
+        return [];
+    }
+    $x = $seed % 2147483647;
+    if ($x <= 0) {
+        $x += 2147483646;
+    }
+    $out = [];
+    $pool = $rows;
+    while (count($out) < min($n, count($rows))) {
+        $x = ($x * 1103515245 + 12345) % 2147483648;
+        $idx = $x % count($pool);
+        $out[] = $pool[$idx];
+        array_splice($pool, $idx, 1);
+    }
+    return array_map(fn($f) => [
+        'frage' => $f['frage'], 'a' => $f['antwort_a'], 'b' => $f['antwort_b'], 'c' => $f['antwort_c'], 'd' => $f['antwort_d'],
+    ], $out);
+}
+
+function play_quiz_richtig(int $seed, int $idx): ?string
+{
+    $fragen = db()->query('SELECT id, richtig FROM quiz_fragen ORDER BY id')->fetchAll();
+    if (!$fragen) {
+        return null;
+    }
+    $x = $seed % 2147483647;
+    if ($x <= 0) {
+        $x += 2147483646;
+    }
+    $pool = $fragen;
+    $gewaehlt = null;
+    $gesamt = min(12, count($pool));
+    for ($i = 0; $i < $gesamt; $i++) {
+        $x = ($x * 1103515245 + 12345) % 2147483648;
+        $idx2 = $x % count($pool);
+        if ($i === $idx) {
+            $gewaehlt = $pool[$idx2];
+            break;
+        }
+        array_splice($pool, $idx2, 1);
+    }
+    return $gewaehlt ? $gewaehlt['richtig'] : null;
+}
+
+function play_poll(array $u, int $spielId, ?array $S = null): array
+{
+    $S = $S ?: play_settings();
+    $game = play_game_by_id($spielId);
+    if (!$game || ((int)$game['user1'] !== (int)$u['id'] && (int)$game['user2'] !== (int)$u['id'])) {
+        return ['error' => 'Spiel nicht gefunden'];
+    }
+    $ichUser1 = (int)$game['user1'] === (int)$u['id'];
+    if ($game['status'] === 'wartet') {
+        $elapsed = time() - strtotime($game['erstellt_am']);
+        if ($elapsed >= $S['match_timeout']) {
+            $bot = play_bot_label_fuer($u, (int)$game['seed']);
+            $joinat = date('Y-m-d H:i:s', time() + random_int(5, 15));
+            db()->prepare("UPDATE playroom_spiele SET bot_modus = 1, status = 'laeuft', bot_plan = ? WHERE id = ?")
+                ->execute([json_encode(['typ' => 'bot', 'plan' => play_bot_plan((int)$game['seed']), 'joinat' => $joinat, 'bot_g' => $bot['geschlecht'], 'bot_a' => $bot['alter'], 's1' => 0, 's2' => 0, 'p1' => -1, 'p2' => -1, 'f1' => 0, 'f2' => 0]), $spielId]);
+            $game = play_game_by_id($spielId);
+        } else {
+            return ['status' => 'wartet', 'warte_seit' => $elapsed, 'timeout' => $S['match_timeout']];
+        }
+    }
+    if ($game['status'] !== 'laeuft' && $game['status'] !== 'fertig') {
+        return ['status' => $game['status']];
+    }
+    $plan = play_plan_decodieren($game['bot_plan']);
+    $oppBekannt = true;
+    if ($plan['typ'] === 'bot' && !empty($plan['joinat'])) {
+        if (time() < strtotime($plan['joinat'])) {
+            $oppBekannt = false;
+        } elseif (empty($plan['revealed'])) {
+            $plan['revealed'] = 1;
+            play_plan_speichern($spielId, $plan);
+        }
+    }
+    $out = [
+        'status' => $game['status'],
+        'spiel' => $game['spiel'],
+        'seed' => (int)$game['seed'],
+        'bot' => (int)$game['bot_modus'] === 1,
+        'opp_bekannt' => $oppBekannt,
+        'ich' => ['punkte' => $ichUser1 ? (int)$plan['s1'] : (int)$plan['s2']],
+        'gegner_id' => $ichUser1 ? ($game['user2'] !== null ? (int)$game['user2'] : 0) : (int)$game['user1'],
+        'gegner' => ['punkte' => $ichUser1 ? (int)$plan['s2'] : (int)$plan['s1']],
+        'ich_fertig' => (bool)($ichUser1 ? $plan['f1'] : $plan['f2']),
+        'gegner_fertig' => (bool)($ichUser1 ? $plan['f2'] : $plan['f1']),
+        'chat_id' => $game['chat_id'] !== null ? (int)$game['chat_id'] : null,
+    ];
+    if ($plan['typ'] === 'bot' && !empty($plan['bot_g'])) {
+        $out['gegner']['label'] = $plan['bot_g'] . $plan['bot_a'];
+    } else {
+        $oppId = (int)($ichUser1 ? $game['user2'] : $game['user1']);
+        $opp = $oppId ? fetch_user($oppId) : null;
+        $out['gegner']['label'] = $opp ? gender_age($opp) : '??';
+    }
+    if ($game['status'] === 'fertig') {
+        $out['ergebnis'] = $game['ergebnis'];
+        $out['gewinner_id'] = $game['gewinner_id'] !== null ? (int)$game['gewinner_id'] : null;
+        $out['punkte1'] = (int)$game['punkte1'];
+        $out['punkte2'] = (int)$game['punkte2'];
+    }
+    return $out;
+}
+
+function play_antwort(array $u, int $spielId, int $idx, string $antwort, ?array $S = null): array
+{
+    $game = play_game_by_id($spielId);
+    if (!$game || ((int)$game['user1'] !== (int)$u['id'] && (int)$game['user2'] !== (int)$u['id']) || $game['status'] !== 'laeuft') {
+        return ['error' => 'Spiel nicht offen'];
+    }
+    $ichUser1 = (int)$game['user1'] === (int)$u['id'];
+    $plan = play_plan_decodieren($game['bot_plan']);
+    $richtig = null;
+    if ($game['spiel'] === 'quiz') {
+        $korrekt = play_quiz_richtig((int)$game['seed'], $idx);
+        $richtig = $korrekt !== null && $antwort === $korrekt;
+    }
+    if ($ichUser1) {
+        if ($idx > (int)$plan['p1']) {
+            $plan['p1'] = $idx;
+            $plan['s1'] = (int)$plan['s1'] + ($richtig === true ? 1 : 0);
+        }
+        $richtigeAntwort = $game['spiel'] === 'quiz' ? play_quiz_richtig((int)$game['seed'], $idx) : null;
+    } else {
+        if ($idx > (int)$plan['p2']) {
+            $plan['p2'] = $idx;
+            $plan['s2'] = (int)$plan['s2'] + ($richtig === true ? 1 : 0);
+        }
+        $richtigeAntwort = $game['spiel'] === 'quiz' ? play_quiz_richtig((int)$game['seed'], $idx) : null;
+    }
+    play_plan_speichern($spielId, $plan);
+    db()->prepare('UPDATE playroom_spiele SET punkte1 = ?, punkte2 = ? WHERE id = ?')
+        ->execute([(int)$plan['s1'], (int)$plan['s2'], $spielId]);
+    return ['richtig' => $richtig, 'richtige_antwort' => $richtigeAntwort ?? null, 'punkte' => $ichUser1 ? (int)$plan['s1'] : (int)$plan['s2']];
+}
+
+function play_score_settle(array $game, int $userScore, array $S): array
+{
+    $plan = play_plan_decodieren($game['bot_plan']);
+    $botScore = 0;
+    foreach ($plan['plan'] as $f) {
+        $botScore += (int)$f;
+    }
+    $lowerBetter = $game['spiel'] === 'beatdrop';
+    $gewinner = null;
+    if (!$lowerBetter) {
+        if ($userScore > $botScore) {
+            $gewinner = 'ich';
+        } elseif ($userScore === 5) {
+            $gewinner = 'ich';
+            $botScore = 4;
+        } else {
+            $quota = play_guthaben_verdient((int)$game['user1']) > 0 ? $S['sieg_gutschein'] : $S['sieg_erst'];
+            $darf = $userScore >= 1;
+            if ($darf && random_int(1, 100) <= $quota) {
+                $gewinner = 'ich';
+                $botScore = max(0, $userScore - 1);
+            } else {
+                $gewinner = 'bot';
+                $botScore = min(5, max($botScore, $userScore + 1));
+            }
+        }
+    } else {
+        if ($userScore < $botScore) {
+            $gewinner = 'ich';
+        } else {
+            $quota = play_guthaben_verdient((int)$game['user1']) > 0 ? $S['sieg_gutschein'] : $S['sieg_erst'];
+            if (random_int(1, 100) <= $quota) {
+                $gewinner = 'ich';
+                $botScore = $userScore + 1;
+            } else {
+                $gewinner = 'bot';
+                $botScore = max(0, min($botScore, $userScore - 1));
+            }
+        }
+    }
+    return ['bot_score' => $botScore, 'gewinner' => $gewinner];
+}
+
+function play_chat_ensure(array $game): int
+{
+    if ($game['chat_id'] !== null) {
+        return (int)$game['chat_id'];
+    }
+    $u1 = fetch_user((int)$game['user1']);
+    $botG = 'W';
+    $botA = null;
+    if ((int)$game['bot_modus'] === 1) {
+        $bot = play_bot_label_fuer($u1 ?: ['geschlecht' => 'M'], (int)$game['seed']);
+        $botG = $bot['geschlecht'];
+        $botA = $bot['alter'];
+    }
+    db()->prepare('INSERT INTO chats (spiel_id, user1, user2, bot_geschlecht, bot_alter, status, start_am) VALUES (?, ?, ?, ?, ?, \'aktiv\', ?)')
+        ->execute([(int)$game['id'], (int)$game['user1'], $game['user2'] !== null ? (int)$game['user2'] : null, $botG, $botA, date('Y-m-d H:i:s')]);
+    $chatId = (int)db()->lastInsertId();
+    db()->prepare('UPDATE playroom_spiele SET chat_id = ? WHERE id = ?')->execute([$chatId, (int)$game['id']]);
+    return $chatId;
+}
+
+function play_fertig(array $u, int $spielId, ?int $score = null, ?array $S = null): array
+{
+    $S = $S ?: play_settings();
+    $game = play_game_by_id($spielId);
+    if (!$game || ((int)$game['user1'] !== (int)$u['id'] && (int)$game['user2'] !== (int)$u['id'])) {
+        return ['error' => 'Spiel nicht gefunden'];
+    }
+    if ($game['status'] === 'fertig') {
+        return play_poll($u, $spielId, $S);
+    }
+    $ichUser1 = (int)$game['user1'] === (int)$u['id'];
+    $plan = play_plan_decodieren($game['bot_plan']);
+    $now = date('Y-m-d H:i:s');
+    if ((int)$game['bot_modus'] === 1) {
+        $userScore = $ichUser1 ? (int)$plan['s1'] : (int)$plan['s2'];
+        if ($score !== null && $game['spiel'] !== 'quiz') {
+            $userScore = max(0, (int)$score);
+            if ($ichUser1) {
+                $plan['s1'] = $userScore;
+            } else {
+                $plan['s2'] = $userScore;
+            }
+        }
+        $settle = play_score_settle($game, $userScore, $S);
+        $botScore = $settle['bot_score'];
+        $gewinnerIch = $settle['gewinner'] === 'ich';
+        $label = ($plan['bot_g'] ?? 'W') . ($plan['bot_a'] ?? 20);
+        if ($game['spiel'] === 'quiz') {
+            $ergebnis = 'Du ' . $userScore . ' : ' . $botScore . ' ' . $label;
+        } else {
+            $ergebnis = 'Du ' . $userScore . ' : ' . $botScore . ' ' . $label;
+        }
+        $gewinnerId = $gewinnerIch ? (int)$game['user1'] : null;
+        if ($gewinnerIch && $S['aktiv'] && $S['wert'] > 0) {
+            gutschein_erstellen((int)$game['user1'], 'Getränkegutschein Playroom', $S['wert'], $S['minuten'], 0, null, 'playroom');
+            $ergebnis .= ' – Du gewinnst ' . money($S['wert']) . ' 🎉';
+        } elseif (!$gewinnerIch) {
+            $ergebnis .= ' – ' . $label . ' gewinnt diesmal.';
+        }
+        db()->prepare("UPDATE playroom_spiele SET status = 'fertig', punkte1 = ?, punkte2 = ?, ergebnis = ?, gewinner_id = ?, fertig_am = ? WHERE id = ?")
+            ->execute([$userScore, $botScore, $ergebnis, $gewinnerId, $now, $spielId]);
+        $chatId = play_chat_ensure(play_game_by_id($spielId));
+        return play_poll($u, $spielId, $S);
+    }
+    if ($score !== null) {
+        if ($ichUser1) {
+            $plan['s1'] = max(0, (int)$score);
+            $plan['f1'] = 1;
+        } else {
+            $plan['s2'] = max(0, (int)$score);
+            $plan['f2'] = 1;
+        }
+    } else {
+        if ($ichUser1) {
+            $plan['f1'] = 1;
+        } else {
+            $plan['f2'] = 1;
+        }
+    }
+    play_plan_speichern($spielId, $plan);
+    if (empty($plan['f1']) || empty($plan['f2'])) {
+        db()->prepare('UPDATE playroom_spiele SET punkte1 = ?, punkte2 = ? WHERE id = ?')
+            ->execute([(int)$plan['s1'], (int)$plan['s2'], $spielId]);
+        return play_poll($u, $spielId, $S);
+    }
+    $lowerBetter = $game['spiel'] === 'beatdrop';
+    $p1 = (int)$plan['s1'];
+    $p2 = (int)$plan['s2'];
+    $u1Wins = $lowerBetter ? $p1 < $p2 : $p1 > $p2;
+    $unentschieden = $p1 === $p2;
+    $gewinnerId = $unentschieden ? null : ($u1Wins ? (int)$game['user1'] : (int)$game['user2']);
+    $ergebnis = 'Du ' . ($ichUser1 ? $p1 : $p2) . ' : ' . ($ichUser1 ? $p2 : $p1) . ' ' . ($game['user2'] ? gender_age(fetch_user((int)($ichUser1 ? $game['user2'] : $game['user1']))) : '??');
+    if ($S['aktiv'] && $S['wert'] > 0) {
+        if ($unentschieden) {
+            gutschein_erstellen((int)$game['user1'], 'Getränkegutschein Playroom', $S['wert'], $S['minuten'], 0, null, 'playroom');
+            gutschein_erstellen((int)$game['user2'], 'Getränkegutschein Playroom', $S['wert'], $S['minuten'], 0, null, 'playroom');
+            $ergebnis .= ' – Unentschieden, beide gewinnen ' . money($S['wert']) . ' 🎉';
+        } elseif ($gewinnerId !== null) {
+            gutschein_erstellen($gewinnerId, 'Getränkegutschein Playroom', $S['wert'], $S['minuten'], 0, null, 'playroom');
+        }
+    }
+    db()->prepare("UPDATE playroom_spiele SET status = 'fertig', punkte1 = ?, punkte2 = ?, ergebnis = ?, gewinner_id = ?, fertig_am = ? WHERE id = ?")
+        ->execute([$p1, $p2, $ergebnis, $gewinnerId, $now, $spielId]);
+    play_chat_ensure(play_game_by_id($spielId));
+    notify((int)($ichUser1 ? $game['user2'] : $game['user1']), 'playroom', '🎮 Dein Gegner ist fertig – schau ins Ergebnis!', 'playroom.php');
+    return play_poll($u, $spielId, $S);
+}
+
+function play_chat_by_id(int $chatId): ?array
+{
+    $st = db()->prepare('SELECT * FROM chats WHERE id = ?');
+    $st->execute([$chatId]);
+    $row = $st->fetch();
+    return $row ?: null;
+}
+
+function play_chat_insert(int $chatId, int $userId, string $text, string $typ = 'msg'): void
+{
+    db()->prepare('INSERT INTO chat_nachrichten (chat_id, user_id, text, typ, erstellt_am) VALUES (?, ?, ?, ?, ?)')
+        ->execute([$chatId, $userId, $text, $typ, date('Y-m-d H:i:s')]);
+}
+
+function play_chat_bot_label(array $chat): string
+{
+    return $chat['bot_geschlecht'] . ($chat['bot_alter'] !== null ? (int)$chat['bot_alter'] : 20);
+}
+
+function play_chat_state(array $u, int $chatId, ?array $S = null): array
+{
+    $S = $S ?: play_settings();
+    $chat = play_chat_by_id($chatId);
+    if (!$chat || ((int)$chat['user1'] !== (int)$u['id'] && ($chat['user2'] === null || (int)$chat['user2'] !== (int)$u['id']))) {
+        return ['error' => 'Chat nicht gefunden'];
+    }
+    $ichUser1 = (int)$chat['user1'] === (int)$u['id'];
+    $now = time();
+    $bot = $chat['user2'] === null;
+    $startTs = strtotime($chat['start_am']);
+    if ($bot && $chat['status'] === 'aktiv') {
+        $label = play_chat_bot_label($chat);
+        $st = db()->prepare("SELECT COUNT(*) AS c FROM chat_nachrichten WHERE chat_id = ? AND user_id = 0 AND typ = 'msg'");
+        $st->execute([$chatId]);
+        $botMsgs = (int)$st->fetch()['c'];
+        $saetze = $S['bot_saetze'];
+        if ($now >= $startTs + 4 && $botMsgs < 1) {
+            play_chat_insert($chatId, 0, $saetze[$chatId % count($saetze)]);
+            $botMsgs = 1;
+        }
+        if ($now >= $startTs + 20 && $botMsgs < 2) {
+            play_chat_insert($chatId, 0, $saetze[($chatId + 1) % count($saetze)]);
+            $botMsgs = 2;
+        }
+        if ($now >= $startTs + 45) {
+            play_chat_insert($chatId, 0, $label . ' hat den Chat verlassen', 'system');
+            db()->prepare("UPDATE chats SET status = 'geschlossen', geschlossen_am = ? WHERE id = ?")->execute([date('Y-m-d H:i:s'), $chatId]);
+            $chat = play_chat_by_id($chatId);
+        }
+    }
+    if (!$bot && $chat['status'] === 'aktiv') {
+        $st = db()->prepare("SELECT * FROM chat_nachrichten WHERE chat_id = ? AND typ IN ('msg','nachfrage') ORDER BY id DESC LIMIT 1");
+        $st->execute([$chatId]);
+        $last = $st->fetch();
+        $lastTs = $last ? strtotime($last['erstellt_am']) : $startTs;
+        $st = db()->prepare("SELECT COUNT(*) AS c FROM chat_nachrichten WHERE chat_id = ? AND typ = 'nachfrage'");
+        $st->execute([$chatId]);
+        $nachfragen = (int)$st->fetch()['c'];
+        if ($now - $lastTs >= 120 && $nachfragen < count($S['nachfragen'])) {
+            play_chat_insert($chatId, 0, $S['nachfragen'][$nachfragen % count($S['nachfragen'])], 'nachfrage');
+        }
+        if ($now - $lastTs >= $S['chat_dauer'] * 60 && $chat['countdown_bis'] === null) {
+            db()->prepare('UPDATE chats SET countdown_bis = ? WHERE id = ?')->execute([date('Y-m-d H:i:s', $now + 60), $chatId]);
+            $chat = play_chat_by_id($chatId);
+        }
+        if ($chat['countdown_bis'] !== null) {
+            if ($now >= strtotime($chat['countdown_bis'])) {
+                play_chat_insert($chatId, 0, 'Der Chat wurde automatisch beendet.', 'system');
+                db()->prepare("UPDATE chats SET status = 'geschlossen', geschlossen_am = ? WHERE id = ?")->execute([date('Y-m-d H:i:s'), $chatId]);
+                $chat = play_chat_by_id($chatId);
+            }
+        }
+    }
+    $st = db()->prepare('SELECT * FROM chat_nachrichten WHERE chat_id = ? ORDER BY id ASC LIMIT 80');
+    $st->execute([$chatId]);
+    $nachrichten = [];
+    foreach ($st->fetchAll() as $m) {
+        $nachrichten[] = [
+            'id' => (int)$m['id'],
+            'ich' => (int)$m['user_id'] === (int)$u['id'],
+            'user_id' => (int)$m['user_id'],
+            'text' => $m['text'],
+            'typ' => $m['typ'],
+            'zeit' => date('H:i', strtotime($m['erstellt_am'])),
+        ];
+    }
+    $typing = false;
+    if ($chat['status'] === 'aktiv') {
+        if ($bot) {
+            $label = play_chat_bot_label($chat);
+            $st = db()->prepare("SELECT COUNT(*) AS c FROM chat_nachrichten WHERE chat_id = ? AND user_id = 0 AND typ = 'msg'");
+            $st->execute([$chatId]);
+            $botMsgs = (int)$st->fetch()['c'];
+            $typing = ($now >= $startTs + 1 && $now < $startTs + 4 && $botMsgs < 1)
+                || ($now >= $startTs + 16 && $now < $startTs + 20 && $botMsgs < 2);
+        } else {
+            $t = $ichUser1 ? $chat['letzte_typ2_am'] : $chat['letzte_typ1_am'];
+            $typing = $t !== null && (time() - strtotime($t)) <= 4;
+        }
+    }
+    $oppId = $bot ? 0 : (int)($ichUser1 ? $chat['user2'] : $chat['user1']);
+    $oppLabel = $bot ? play_chat_bot_label($chat) : gender_age(fetch_user($oppId));
+    $blockiert = !$bot && play_blockiert((int)$u['id'], $oppId);
+    $out = [
+        'chat_id' => $chatId,
+        'status' => $chat['status'],
+        'bot' => $bot,
+        'gegner_label' => $oppLabel,
+        'gegner_id' => $oppId,
+        'nachrichten' => $nachrichten,
+        'typing' => $typing,
+        'blockiert' => $blockiert,
+    ];
+    if ($chat['countdown_bis'] !== null && $chat['status'] === 'aktiv') {
+        $out['countdown'] = max(0, strtotime($chat['countdown_bis']) - time());
+    }
+    return $out;
+}
+
+function play_chat_send(array $u, int $chatId, string $text): array
+{
+    $chat = play_chat_by_id($chatId);
+    if (!$chat || ((int)$chat['user1'] !== (int)$u['id'] && ($chat['user2'] === null || (int)$chat['user2'] !== (int)$u['id']))) {
+        return ['error' => 'Chat nicht gefunden'];
+    }
+    if ($chat['status'] !== 'aktiv') {
+        return ['error' => 'Chat geschlossen'];
+    }
+    $text = trim(mb_substr($text, 0, 300));
+    if ($text === '') {
+        return ['error' => 'Leere Nachricht'];
+    }
+    play_chat_insert($chatId, (int)$u['id'], $text);
+    if ($chat['countdown_bis'] !== null) {
+        db()->prepare('UPDATE chats SET countdown_bis = NULL WHERE id = ?')->execute([$chatId]);
+    }
+    return ['ok' => true];
+}
+
+function play_chat_typing(array $u, int $chatId): void
+{
+    $chat = play_chat_by_id($chatId);
+    if (!$chat || $chat['status'] !== 'aktiv') {
+        return;
+    }
+    $col = (int)$chat['user1'] === (int)$u['id'] ? 'letzte_typ1_am' : 'letzte_typ2_am';
+    db()->prepare('UPDATE chats SET ' . $col . ' = ? WHERE id = ?')->execute([date('Y-m-d H:i:s'), $chatId]);
+}
+
+function play_blockieren(array $u, int $otherId): void
+{
+    if ($otherId === (int)$u['id'] || $otherId <= 0) {
+        return;
+    }
+    $st = db()->prepare('SELECT COUNT(*) AS c FROM chat_blockierungen WHERE user_id = ? AND blockierter_id = ?');
+    $st->execute([(int)$u['id'], $otherId]);
+    if ((int)$st->fetch()['c'] === 0) {
+        db()->prepare('INSERT INTO chat_blockierungen (user_id, blockierter_id, erstellt_am) VALUES (?, ?, ?)')
+            ->execute([(int)$u['id'], $otherId, date('Y-m-d H:i:s')]);
+    }
+}
+
+function play_entblocken(array $u, int $otherId): void
+{
+    db()->prepare('DELETE FROM chat_blockierungen WHERE user_id = ? AND blockierter_id = ?')->execute([(int)$u['id'], $otherId]);
+}
+
+function play_blockierte(array $u): array
+{
+    $st = db()->prepare('SELECT b.*, u.username, u.vorname, u.geschlecht, u.geburtsdatum FROM chat_blockierungen b JOIN users u ON u.id = b.blockierter_id WHERE b.user_id = ? ORDER BY b.id DESC');
+    $st->execute([(int)$u['id']]);
+    $out = [];
+    foreach ($st->fetchAll() as $r) {
+        $out[] = ['id' => (int)$r['blockierter_id'], 'label' => gender_age($r), 'name' => $r['vorname']];
+    }
+    return $out;
+}
+
+function play_melden(array $u, ?int $chatId, int $gegenUser, string $grund): void
+{
+    if ($gegenUser === (int)$u['id'] || $gegenUser <= 0) {
+        return;
+    }
+    db()->prepare('INSERT INTO chat_meldungen (chat_id, von_user, gegen_user, grund, erstellt_am) VALUES (?, ?, ?, ?, ?)')
+        ->execute([$chatId, (int)$u['id'], $gegenUser, mb_substr(trim($grund), 0, 500), date('Y-m-d H:i:s')]);
+}
+
+function fahrer_gutschein(int $fahrerId): void
+{
+    $S = play_settings();
+    if ($S['fahrer_wert'] <= 0 || $fahrerId <= 0) {
+        return;
+    }
+    gutschein_erstellen($fahrerId, 'Fahrer-Bonus: Getränkegutschein', $S['fahrer_wert'], $S['fahrer_minuten'], 0, null, 'fahrer');
+}

@@ -191,6 +191,16 @@ include __DIR__ . '/header.php';
         <p class="muted">Single-Party-Spiel: Schreib mit deiner Herz-Nummer eine Nachricht an die Leinwand im Saal – wer meldet sich?</p>
     </a>
     <?php endif; ?>
+    <?php if (play_settings()['aktiv']): ?>
+    <a class="card" href="playroom.php" style="text-decoration:none;color:inherit">
+        <h3>🎮 Playroom</h3>
+        <p class="muted">Duell gegen echte Gegner oder den Bot: Quizduell und Geschicklichkeitsspiele – zu gewinnen gibt's Getränkegutscheine!</p>
+    </a>
+    <a class="card" href="getraenke.php" style="text-decoration:none;color:inherit">
+        <h3>🍹 Getränkekarte</h3>
+        <p class="muted">Getränke vorbestellen und per QR an der Bar zahlen – direkt vom Guthaben oder mit EC-Karte.</p>
+    </a>
+    <?php endif; ?>
 </div>
 
 <?php include __DIR__ . '/footer.php'; ?>

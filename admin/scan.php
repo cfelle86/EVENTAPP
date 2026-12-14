@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         header('Location: scan.php');
         exit;
-    } elseif ($action === 'lookup' && count($parts) === 3 && in_array($parts[0], ['MFR-PAY', 'MFR-RIDE', 'MFR-FREE', 'MFR-TICKET', 'MFR-OUT', 'MFR-GIFT', 'MFR-GOLD'], true)) {
+    } elseif ($action === 'lookup' && count($parts) === 3 && in_array($parts[0], ['MFR-PAY', 'MFR-RIDE', 'MFR-FREE', 'MFR-TICKET', 'MFR-OUT', 'MFR-GIFT', 'MFR-GOLD', 'MFR-VCHR', 'MFR-ORDER'], true)) {
         if ($parts[0] === 'MFR-PAY') {
             $st = db()->prepare('SELECT * FROM users WHERE id = ?');
             $st->execute([(int)$parts[1]]);
@@ -74,7 +74,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($ride && $ride['status'] === 'unterwegs') {
             db()->prepare("UPDATE rides SET status = 'abgeschlossen', scan2_zeit = ? WHERE id = ?")->execute([date('Y-m-d H:i:s'), $rideId]);
             adjust_balance((int)$ride['fahrer_id'], (float)$ride['betrag'], 'mitfahrt_verdienst', 'Verdienst Mitfahrt #' . $rideId . ' (Scan an der Location)');
-            set_flash('Fahrt #' . $rideId . ' abgeschlossen – Fahrer-Guthaben aktualisiert.');
+            fahrer_gutschein((int)$ride['fahrer_id']);
+            set_flash('Fahrt #' . $rideId . ' abgeschlossen – Fahrer-Guthaben aktualisiert. 🎁 Fahrer-Bonus-Gutschein erhalten.');
         } else {
             set_flash('Fahrt nicht im passenden Status.', 'error');
         }
@@ -234,6 +235,56 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         header('Location: scan.php');
         exit;
+    } elseif ($action === 'lookup' && count($parts) === 3 && $parts[0] === 'MFR-VCHR') {
+        $st = db()->prepare('SELECT * FROM gutscheine WHERE id = ?');
+        $st->execute([(int)$parts[1]]);
+        $vchr = $st->fetch();
+        if ($vchr && hash_equals((string)$vchr['qr_token'], $parts[2]) && $vchr['status'] === 'aktiv') {
+            $lookup = ['type' => 'vchr', 'vchr' => $vchr];
+            $lookupType = 'vchr';
+        } else {
+            set_flash('Gutschein unbekannt, abgelaufen oder schon eingelöst.', 'error');
+        }
+    } elseif ($action === 'lookup' && count($parts) === 3 && $parts[0] === 'MFR-ORDER') {
+        $st = db()->prepare('SELECT * FROM bestellungen WHERE id = ?');
+        $st->execute([(int)$parts[1]]);
+        $order = $st->fetch();
+        if ($order && hash_equals((string)$order['code_token'], $parts[2])) {
+            $lookup = ['type' => 'order', 'order' => $order];
+            $lookupType = 'order';
+        } else {
+            set_flash('Bestellung unbekannt.', 'error');
+        }
+    } elseif ($action === 'einloesen_vchr') {
+        $st = db()->prepare("SELECT * FROM gutscheine WHERE id = ? AND status = 'aktiv'");
+        $st->execute([(int)$_POST['vchr_id']]);
+        $vchr = $st->fetch();
+        if ($vchr) {
+            db()->prepare("UPDATE gutscheine SET status = 'eingeloest' WHERE id = ?")->execute([(int)$vchr['id']]);
+            $vUser = fetch_user((int)$vchr['user_id']);
+            set_flash('✓ Gutschein "' . $vchr['titel'] . '" (' . money((float)$vchr['wert']) . ') von ' . ($vUser ? $vUser['vorname'] : 'Nutzer #' . $vchr['user_id']) . ' eingelöst – Getränke ausgeben.');
+        } else {
+            set_flash('Gutschein nicht gefunden oder nicht mehr aktiv.', 'error');
+        }
+        header('Location: scan.php');
+        exit;
+    } elseif ($action === 'order_ok') {
+        $st = db()->prepare('SELECT * FROM bestellungen WHERE id = ?');
+        $st->execute([(int)$_POST['order_id']]);
+        $order = $st->fetch();
+        if ($order) {
+            if ($order['zahlungsart'] === 'guthaben') {
+                db()->prepare("UPDATE bestellungen SET status = 'abgeholt' WHERE id = ?")->execute([(int)$order['id']]);
+                set_flash('🍺 Getränke ausgeben – Bestellung war schon per Guthaben bezahlt (' . money((float)$order['summe']) . ').');
+            } else {
+                db()->prepare("UPDATE bestellungen SET status = 'abgerechnet', bezahlt_am = ? WHERE id = ?")->execute([date('Y-m-d H:i:s'), (int)$order['id']]);
+                set_flash('💳 Kartenzahlung erfasst: ' . money((float)$order['summe']) . ' – Getränke ausgeben.');
+            }
+        } else {
+            set_flash('Bestellung nicht gefunden.', 'error');
+        }
+        header('Location: scan.php');
+        exit;
     } elseif ($action === 'checkout') {
         $uid = (int)$_POST['user_id'];
         if (checkout_erfassen($uid)) {
@@ -353,6 +404,48 @@ include __DIR__ . '/../header.php';
             (<?= h($lookup['user']['username']) ?>)</p>
         <p class="muted">Gold-Card gültig noch <strong><?= gold_tage_rest($lookup['user']) ?> Tage</strong> (bis <?= h(date('d.m.Y', strtotime((string)$lookup['user']['gold_bis']))) ?>).</p>
         <p class="ok">✅ Freier Einlass gewähren.</p>
+    </div>
+<?php elseif ($lookupType === 'vchr' && $lookup): ?>
+    <div class="card" style="max-width:560px">
+        <h2>🎟️ Getränkegutschein einlösen</h2>
+        <p><strong><?= h($lookup['vchr']['titel']) ?></strong> · Wert: <?= money((float)$lookup['vchr']['wert']) ?></p>
+        <?php $vUser = fetch_user((int)$lookup['vchr']['user_id']); ?>
+        <p class="muted">Für <?= $vUser ? h(gender_age($vUser)) . ' ' . h($vUser['vorname']) : 'Nutzer #' . (int)$lookup['vchr']['user_id'] ?>
+            · läuft ab <?= h(date('d.m.Y H:i', strtotime((string)$lookup['vchr']['laeuft_ab']))) ?> · Quelle: <?= h($lookup['vchr']['quelle']) ?></p>
+        <form method="post" action="scan.php">
+            <input type="hidden" name="action" value="einloesen_vchr">
+            <input type="hidden" name="vchr_id" value="<?= (int)$lookup['vchr']['id'] ?>">
+            <button class="btn ok" type="submit">✅ Gutschein einlösen – Getränke ausgeben</button>
+        </form>
+    </div>
+<?php elseif ($lookupType === 'order' && $lookup): ?>
+    <?php
+        $o = $lookup['order'];
+        $stPos = db()->prepare('SELECT * FROM bestellung_positionen WHERE bestellung_id = ?');
+        $stPos->execute([(int)$o['id']]);
+        $positionen = $stPos->fetchAll();
+        $oUser = fetch_user((int)$o['user_id']);
+    ?>
+    <div class="card" style="max-width:560px">
+        <h2>🥤 Getränkebestellung #<?= (int)$o['id'] ?></h2>
+        <p><?= $oUser ? h(gender_age($oUser)) . ' ' . h($oUser['vorname']) : 'Nutzer #' . (int)$o['user_id'] ?>
+            · <?= $o['zahlungsart'] === 'guthaben' ? '💰 per Guthaben bezahlt' : '💳 EC-Karte an der Kasse' ?>
+            · Trinkgeld: <?= money((float)$o['trinkgeld']) ?></p>
+        <table class="tabelle">
+            <tr><th>Getränk</th><th>Menge</th><th>Einzelpreis</th></tr>
+            <?php foreach ($positionen as $po): ?>
+            <tr><td><?= h($po['name']) ?></td><td><?= (int)$po['menge'] ?>×</td><td><?= money((float)$po['preis']) ?></td></tr>
+            <?php endforeach; ?>
+        </table>
+        <p><strong>Summe: <?= money((float)$o['summe']) ?></strong>
+            <?php if ($o['zahlungsart'] !== 'guthaben' && $o['status'] === 'offen'): ?>
+                <span class="warn">· noch NICHT bezahlt</span>
+            <?php endif; ?></p>
+        <form method="post" action="scan.php">
+            <input type="hidden" name="action" value="order_ok">
+            <input type="hidden" name="order_id" value="<?= (int)$o['id'] ?>">
+            <button class="btn ok" type="submit"><?= $o['zahlungsart'] === 'guthaben' ? '✅ Getränke ausgeben (bezahlt)' : '💳 Kartenzahlung erfasst – Getränke ausgeben' ?></button>
+        </form>
     </div>
 <?php elseif ($lookupType === 'gift' && $lookup): ?>
     <div class="card" style="max-width:560px">
