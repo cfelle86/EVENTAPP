@@ -1601,3 +1601,26 @@ textarea[name="bot_saetze"], textarea[name="startfragen"], textarea[name="nachfr
     margin: 4px 0 8px;
     resize: vertical;
 }
+
+/* ===== Gaesteliste-Gluecksrad ===== */
+.rad-bereich { display: flex; flex-direction: column; align-items: center; gap: 10px; touch-action: none; }
+#rad-canvas { max-width: 100%; height: auto; touch-action: none; cursor: grab; user-select: none; }
+#rad-canvas:active { cursor: grabbing; }
+.rad-spannung { width: min(320px, 80%); height: 14px; background: #1b1f2a; border: 1px solid var(--border); border-radius: 999px; position: relative; overflow: hidden; }
+.rad-spannung-fuellung { height: 100%; width: 0; background: linear-gradient(90deg, #ffe066, #ff2d78); transition: width .08s; }
+.rad-spannung-label { position: absolute; inset: 0; font-size: 10px; display: flex; align-items: center; justify-content: center; color: #fff; text-shadow: 0 1px 2px #000; }
+.rad-regler { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: center; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.rad-regler label { display: flex; align-items: center; gap: 8px; }
+.rad-regler input[type="range"] { width: 160px; }
+.rad-ergebnis { margin-top: 12px; padding: 12px 14px; border-radius: 10px; text-align: center; font-weight: 600; }
+.rad-ergebnis.gewonnen { background: rgba(25, 118, 210, .18); border: 1px solid #1976D2; color: #9ecbff; }
+.rad-ergebnis.joker { background: rgba(229, 57, 53, .15); border: 1px solid #E53935; color: #ff9e9a; }
+.rad-ergebnis.uebung { background: rgba(255, 214, 0, .12); border: 1px solid #ffd600; color: #ffe37a; }
+.rad-ergebnis.gesperrt { background: rgba(255, 45, 80, .12); border: 1px solid #ff2d50; color: #ff9aae; }
+.rad-hinweis { margin-bottom: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 214, 0, .1); border: 1px solid rgba(255, 214, 0, .4); font-size: 14px; }
+.rad-sperrbox { padding: 10px 12px; border-radius: 10px; background: rgba(255, 45, 80, .12); border: 1px solid rgba(255, 45, 80, .45); margin-bottom: 8px; text-align: center; }
+.rad-gewinn-schein { position: fixed; right: 8px; top: 130px; z-index: 455; animation: rad-schein-pop .6s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes rad-schein-pop { from { transform: scale(0) rotate(20deg); } to { transform: scale(1) rotate(0); } }
+.rad-qr-karte { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; max-width: 340px; width: 100%; text-align: center; position: relative; }
+.rad-qr-karte #rad-qr-x { position: absolute; right: 8px; top: 8px; }
+.rad-qr-karte .qrbox { margin: 12px auto; background: #fff; padding: 10px; border-radius: 10px; display: inline-block; }

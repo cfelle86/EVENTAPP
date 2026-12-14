@@ -1,0 +1,124 @@
+<?php
+require_once __DIR__ . '/../lib.php';
+
+$pageTitle = 'Gästeliste-Glücksrad';
+$base = '../';
+$u = require_admin();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = $_POST['action'] ?? '';
+    if ($action === 'save') {
+        set_setting('rad_aktiv', isset($_POST['aktiv']) ? '1' : '0');
+        set_setting('rad_widerstand', (string)max(0.2, min(3.0, (float)($_POST['widerstand'] ?? 1))));
+        set_setting('rad_laufzeit', (string)max(0.5, min(3.0, (float)($_POST['laufzeit'] ?? 1))));
+        set_setting('rad_empfindlichkeit', (string)max(0.5, min(2.5, (float)($_POST['empfindlichkeit'] ?? 1))));
+        set_setting('rad_modus', ($_POST['modus'] ?? 'natuerlich') === 'automatik' ? 'automatik' : 'natuerlich');
+        set_setting('rad_auto_x', (string)max(2, (int)($_POST['auto_x'] ?? 25)));
+        set_setting('rad_auto_y', (string)max(2, (int)($_POST['auto_y'] ?? 8)));
+        set_setting('rad_ziel_geschlecht', in_array($_POST['ziel_geschlecht'] ?? 'alle', ['alle', 'm', 'w', 'd'], true) ? $_POST['ziel_geschlecht'] : 'alle');
+        set_setting('rad_ziel_alter_min', (string)max(14, (int)($_POST['ziel_alter_min'] ?? 16)));
+        set_setting('rad_ziel_alter_max', (string)min(99, (int)($_POST['ziel_alter_max'] ?? 30)));
+        set_setting('rad_limit_pro_tag', (string)max(1, (int)($_POST['limit_pro_tag'] ?? 3)));
+        set_setting('rad_sperre_minuten', (string)max(5, (int)($_POST['sperre_minuten'] ?? 60)));
+        set_setting('rad_joker_max', (string)max(1, (int)($_POST['joker_max'] ?? 3)));
+        set_setting('rad_event_id', (string)max(0, (int)($_POST['event_id'] ?? 0)));
+        set_setting('rad_gueltigkeit_tage', (string)max(1, (int)($_POST['gueltigkeit_tage'] ?? 30)));
+        set_flash('Glücksrad-Einstellungen gespeichert.');
+        header('Location: gaesteliste.php');
+        exit;
+    }
+    if ($action === 'reset_zaehler') {
+        set_setting('rad_spin_zaehler', '0');
+        set_flash('Automatik-Zähler zurückgesetzt.');
+        header('Location: gaesteliste.php');
+        exit;
+    }
+}
+
+$S = rad_settings();
+$stat = rad_statistik();
+$events = db()->query('SELECT id, titel FROM events ORDER BY id DESC LIMIT 20')->fetchAll();
+$letzte = db()->query('SELECT r.*, u.username FROM rad_drehungen r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.id DESC LIMIT 25')->fetchAll();
+include __DIR__ . '/header.php';
+?>
+<div class="page-head">
+    <h1>🎟️ Gästeliste-Glücksrad (Backend)</h1>
+    <p class="muted">Felder: Nr. 10/20/30 blau „Gewonnen", Nr. 5/15/25/35 rot „Joker", Rest grau. 1. Niete = Übungsrunde, 2. Niete = Sperre.</p>
+</div>
+
+<div class="card">
+    <h3>📊 Statistik</h3>
+    <ul class="stat-liste">
+        <li>Drehungen gesamt: <strong><?= $stat['drehungen'] ?></strong> (heute: <?= $stat['heute'] ?>)</li>
+        <li>Gästeliste-Gewinne: <strong><?= $stat['gewinne'] ?></strong></li>
+        <li>Joker: <strong><?= $stat['joker'] ?></strong></li>
+        <li>Automatik-Zähler: <strong><?= (int)boerse_setting('rad_spin_zaehler', '0') ?></strong>
+            <form method="post" class="form-zeile" style="display:inline">
+                <input type="hidden" name="action" value="reset_zaehler">
+                <button class="btn small ghost" type="submit">Zurücksetzen</button>
+            </form>
+        </li>
+    </ul>
+</div>
+
+<div class="card">
+    <h3>⚙️ Einstellungen</h3>
+    <form method="post" class="grid-form">
+        <input type="hidden" name="action" value="save">
+        <label class="check"><input type="checkbox" name="aktiv"<?= $S['aktiv'] ? ' checked' : '' ?>> Glücksrad aktiv (Kachel sichtbar)</label>
+        <label>Kugellager-Widerstand (0,2–3,0 – höher = Rad steht schneller still): <input name="widerstand" type="number" step="0.05" min="0.2" max="3" value="<?= $S['widerstand'] ?>"></label>
+        <label>Standard Laufzeit-Faktor (0,5–3,0): <input name="laufzeit" type="number" step="0.1" min="0.5" max="3" value="<?= $S['laufzeit'] ?>"></label>
+        <label>Standard Zug-Intensität (0,5–2,5): <input name="empfindlichkeit" type="number" step="0.1" min="0.5" max="2.5" value="<?= $S['empfindlichkeit'] ?>"></label>
+        <label>Modus:
+            <select name="modus">
+                <option value="natuerlich"<?= $S['modus'] === 'natuerlich' ? ' selected' : '' ?>>Natürlich (Ergebnis nach Ballphysik)</option>
+                <option value="automatik"<?= $S['modus'] === 'automatik' ? ' selected' : '' ?>>Automatik (x./y. Person gewinnt)</option>
+            </select>
+        </label>
+        <label>Automatik: jede <strong>x.</strong> Drehung gewinnt Gästeliste (x): <input name="auto_x" type="number" min="2" value="<?= $S['auto_x'] ?>"></label>
+        <label>Automatik: jede <strong>y.</strong> Drehung gewinnt Joker (y): <input name="auto_y" type="number" min="2" value="<?= $S['auto_y'] ?>"></label>
+        <label>Zielgruppe Geschlecht:
+            <select name="ziel_geschlecht">
+                <?php foreach (['alle' => 'Alle', 'm' => 'Nur Männer', 'w' => 'Nur Frauen', 'd' => 'Nur Divers'] as $k => $l): ?>
+                <option value="<?= $k ?>"<?= $S['ziel_geschlecht'] === $k ? ' selected' : '' ?>><?= $l ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <label>Zielgruppe Alter von: <input name="ziel_alter_min" type="number" min="14" max="99" value="<?= $S['ziel_alter_min'] ?>"></label>
+        <label>Zielgruppe Alter bis: <input name="ziel_alter_max" type="number" min="14" max="99" value="<?= $S['ziel_alter_max'] ?>"></label>
+        <label>Drehungen pro Tag (ohne Joker): <input name="limit_pro_tag" type="number" min="1" value="<?= $S['limit_pro_tag'] ?>"></label>
+        <label>Sperre nach 2 Nieten (Minuten): <input name="sperre_minuten" type="number" min="5" value="<?= $S['sperre_minuten'] ?>"></label>
+        <label>Max. Joker-Drehungen pro Tag: <input name="joker_max" type="number" min="1" value="<?= $S['joker_max'] ?>"></label>
+        <label>Freitritt gilt für Event (leer/0 = nächstes Event):
+            <select name="event_id">
+                <option value="0">– nächstes Event –</option>
+                <?php foreach ($events as $ev): ?>
+                <option value="<?= (int)$ev['id'] ?>"<?= $S['event_id'] === (int)$ev['id'] ? ' selected' : '' ?>><?= h($ev['titel']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <label>Freitritt-QR gültig (Tage): <input name="gueltigkeit_tage" type="number" min="1" value="<?= $S['gueltigkeit_tage'] ?>"></label>
+        <button class="btn" type="submit">Speichern</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3>🕘 Letzte Drehungen</h3>
+    <?php if (!$letzte): ?>
+        <p class="muted">Noch keine Drehungen.</p>
+    <?php else: ?>
+        <table class="tabelle">
+            <tr><th>Nutzer</th><th>Ergebnis</th><th>Modus</th><th>Segment</th><th>Zeit</th></tr>
+            <?php foreach ($letzte as $r): ?>
+            <tr>
+                <td><?= h((string)$r['username']) ?></td>
+                <td><?= $r['ergebnis'] === 'gaesteliste' ? '🎟️ Gästeliste' : ($r['ergebnis'] === 'joker' ? '🔴 Joker' : '⬜ Niete') ?></td>
+                <td><?= h($r['modus']) ?></td>
+                <td>#<?= ((int)$r['segment']) + 1 ?></td>
+                <td><?= h(date('d.m. H:i', strtotime((string)$r['erstellt_am']))) ?></td>
+            </tr>
+            <?php endforeach; ?>
+        </table>
+    <?php endif; ?>
+</div>
+<?php include __DIR__ . '/../footer.php'; ?>

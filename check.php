@@ -27,7 +27,7 @@ diag('Datenbank-Verbindung + Tabellen anlegen (db.php)', function () {
 });
 
 diag('Tabellen vorhanden', function () {
-    $erwartet = ['users', 'events', 'rides', 'ride_requests', 'settings', 'notifications', 'aktionen', 'spiel_teilnahmen', 'gewinne', 'charts_songs', 'charts_runden', 'charts_votes', 'boerse_drinks', 'boerse_history', 'ticket_typen', 'tickets', 'geburtstag_pakete', 'geburtstag_gaeste', 'stoerungen', 'checkouts', 'aktion_views', 'taxi_touren', 'taxi_buchungen', 'bonus_punkte', 'bonus_geschenke', 'herz_vorschlaege', 'herz_vorschlag_genutzt', 'herz_nachrichten', 'getraenke', 'bestellungen', 'bestellung_positionen', 'gutscheine', 'playroom_spiele', 'chats', 'chat_nachrichten', 'chat_blockierungen', 'chat_meldungen'];
+    $erwartet = ['users', 'events', 'rides', 'ride_requests', 'settings', 'notifications', 'aktionen', 'spiel_teilnahmen', 'gewinne', 'charts_songs', 'charts_runden', 'charts_votes', 'boerse_drinks', 'boerse_history', 'ticket_typen', 'tickets', 'geburtstag_pakete', 'geburtstag_gaeste', 'stoerungen', 'checkouts', 'aktion_views', 'taxi_touren', 'taxi_buchungen', 'bonus_punkte', 'bonus_geschenke', 'herz_vorschlaege', 'herz_vorschlag_genutzt', 'herz_nachrichten', 'getraenke', 'bestellungen', 'bestellung_positionen', 'gutscheine', 'playroom_spiele', 'chats', 'chat_nachrichten', 'chat_blockierungen', 'chat_meldungen', 'rad_drehungen'];
     $fehlen = [];
     foreach ($erwartet as $t) {
         $st = db()->prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?");

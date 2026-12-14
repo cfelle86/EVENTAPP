@@ -38,6 +38,7 @@ include __DIR__ . '/../header.php';
         ['⭐', 'Bonus-System', 'Punkte, Rangliste, Geschenke & Gold-Card', 'bonus.php'],
         ['💘', 'Herzblatt / Single-Party', 'Sticker-Nummern, Beamer-Nachrichten & Moderation', 'herzblatt.php'],
         ['🎮', 'Playroom', 'Spiele, Gewinnhöhe, Bot-Quoten, Chat & Meldungen', 'playroom.php'],
+        ['🎟', 'Gästeliste-Glücksrad', 'Widerstand, Automatik x/y, Zielgruppen & Gewinne', 'gaesteliste.php'],
         ['🍹', 'Getränkekarte', 'Getränke verwalten, Massen-Preise, Börsen-Basis', 'getraenke.php'],
         ['🚫', 'Sperren', 'Störenfriede identifizieren & sperren', 'sperren.php'],
         ['📒', 'Transaktionen', 'Alle Kontobewegungen', 'transactions.php'],

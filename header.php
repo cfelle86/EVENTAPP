@@ -17,6 +17,7 @@ $navItems = [
     'bonus' => ['bonus.php', '⭐ Bonus'],
     'karte' => ['getraenke.php', '🍹 Karte'],
     'playroom' => ['playroom.php', '🎮 Playroom'],
+    'rad' => ['gaesteliste.php', '🎟 Gaesteliste'],
 ];
 $goldModus = gold_aktiv($u);
 $bonusPunkte = $u ? bonus_stand((int)$u['id']) : 0;

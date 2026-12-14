@@ -196,6 +196,13 @@ include __DIR__ . '/header.php';
         <h3>🎮 Playroom</h3>
         <p class="muted">Duell gegen echte Gegner oder den Bot: Quizduell und Geschicklichkeitsspiele – zu gewinnen gibt's Getränkegutscheine!</p>
     </a>
+
+    <?php if (rad_settings()['aktiv']): ?>
+    <a class="card" href="gaesteliste.php" style="text-decoration:none;color:inherit">
+        <h3>🎟 Gästelisten Platz gewinnen</h3>
+        <p class="muted">Glücksrad mit Ballphysik: Lande im blauen Feld und sicher dir einen Freitritt-QR für die Gästeliste. Joker gibt eine Extra-Drehung!</p>
+    </a>
+    <?php endif; ?>
     <a class="card" href="getraenke.php" style="text-decoration:none;color:inherit">
         <h3>🍹 Getränkekarte</h3>
         <p class="muted">Getränke vorbestellen und per QR an der Bar zahlen – direkt vom Guthaben oder mit EC-Karte.</p>

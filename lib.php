@@ -2480,3 +2480,168 @@ function fahrer_gutschein(int $fahrerId): void
     }
     gutschein_erstellen($fahrerId, 'Fahrer-Bonus: Getränkegutschein', $S['fahrer_wert'], $S['fahrer_minuten'], 0, null, 'fahrer');
 }
+
+
+/* ===================== Gaesteliste-Gluecksrad ===================== */
+
+function rad_settings(): array
+{
+    return [
+        'aktiv' => boerse_setting('rad_aktiv', '1') === '1',
+        'widerstand' => max(0.2, min(3.0, (float)boerse_setting('rad_widerstand', 1.0))),
+        'laufzeit' => max(0.5, min(3.0, (float)boerse_setting('rad_laufzeit', 1.0))),
+        'empfindlichkeit' => max(0.5, min(2.5, (float)boerse_setting('rad_empfindlichkeit', 1.0))),
+        'modus' => boerse_setting('rad_modus', 'natuerlich') === 'automatik' ? 'automatik' : 'natuerlich',
+        'auto_x' => max(2, (int)boerse_setting('rad_auto_x', 25)),
+        'auto_y' => max(2, (int)boerse_setting('rad_auto_y', 8)),
+        'ziel_geschlecht' => boerse_setting('rad_ziel_geschlecht', 'alle'),
+        'ziel_alter_min' => max(14, (int)boerse_setting('rad_ziel_alter_min', 16)),
+        'ziel_alter_max' => min(99, (int)boerse_setting('rad_ziel_alter_max', 30)),
+        'limit_pro_tag' => max(1, (int)boerse_setting('rad_limit_pro_tag', 3)),
+        'sperre_minuten' => max(5, (int)boerse_setting('rad_sperre_minuten', 60)),
+        'joker_max' => max(1, (int)boerse_setting('rad_joker_max', 3)),
+        'event_id' => (int)boerse_setting('rad_event_id', 0),
+        'gueltigkeit_tage' => max(1, (int)boerse_setting('rad_gueltigkeit_tage', 30)),
+    ];
+}
+
+function rad_segment_typ(int $seg): string
+{
+    if ($seg === 9 || $seg === 19 || $seg === 29) {
+        return 'gaesteliste';
+    }
+    if ($seg === 4 || $seg === 14 || $seg === 24 || $seg === 34) {
+        return 'joker';
+    }
+    return 'niete';
+}
+
+function rad_ziel_action(array $S): array
+{
+    return [
+        'ziel_geschlecht' => $S['ziel_geschlecht'],
+        'ziel_alter_min' => $S['ziel_alter_min'],
+        'ziel_alter_max' => $S['ziel_alter_max'],
+        'ausspiel_von' => null,
+        'ausspiel_bis' => null,
+    ];
+}
+
+function rad_sperre_bis(int $uid): ?string
+{
+    $v = boerse_setting('rad_sperr_bis_' . $uid, '');
+    if ($v === '' || strtotime($v) <= time()) {
+        return null;
+    }
+    return $v;
+}
+
+function rad_streak(int $uid): int
+{
+    return (int)boerse_setting('rad_streak_' . $uid, '0');
+}
+
+function rad_joker_heute(int $uid): int
+{
+    $st = db()->prepare("SELECT COUNT(*) AS c FROM rad_drehungen WHERE user_id = ? AND ergebnis = 'joker' AND erstellt_am >= ?");
+    $st->execute([$uid, date('Y-m-d 00:00:00')]);
+    return (int)$st->fetch()['c'];
+}
+
+function rad_darf_drehen(array $u, ?array $S = null): array
+{
+    $S = $S ?: rad_settings();
+    if (!$S['aktiv']) {
+        return [false, 'Das Glücksrad ist gerade deaktiviert.'];
+    }
+    if (!aktion_passt_ziel(rad_ziel_action($S), $u)) {
+        return [false, 'Das Glücksrad gilt gerade nicht für deine Zielgruppe.'];
+    }
+    $sperr = rad_sperre_bis((int)$u['id']);
+    if ($sperr !== null) {
+        $min = (int)ceil((strtotime($sperr) - time()) / 60);
+        return [false, 'Leider Niete. Probier es in ' . max(1, $min) . ' Minuten wieder – bis dahin ist das Rad für dich gesperrt.'];
+    }
+    $st = db()->prepare("SELECT COUNT(*) AS c FROM rad_drehungen WHERE user_id = ? AND ergebnis != 'joker' AND erstellt_am >= ?");
+    $st->execute([(int)$u['id'], date('Y-m-d 00:00:00')]);
+    if ((int)$st->fetch()['c'] >= $S['limit_pro_tag']) {
+        return [false, 'Tageslimit erreicht – morgen heißt es wieder: drehen!'];
+    }
+    if (rad_joker_heute((int)$u['id']) >= $S['joker_max']) {
+        return [false, 'Für heute waren alle Joker-Chancen dran – morgen wieder!'];
+    }
+    return [true, ''];
+}
+
+function rad_entscheide_automatik(array $S): array
+{
+    $z = (int)boerse_setting('rad_spin_zaehler', '0') + 1;
+    set_setting('rad_spin_zaehler', (string)$z);
+    $typ = 'niete';
+    if ($z % $S['auto_x'] === 0) {
+        $typ = 'gaesteliste';
+    } elseif ($z % $S['auto_y'] === 0) {
+        $typ = 'joker';
+    }
+    $segmente = [];
+    for ($i = 0; $i < 35; $i++) {
+        if (rad_segment_typ($i) === $typ) {
+            $segmente[] = $i;
+        }
+    }
+    $seg = $segmente[random_int(0, count($segmente) - 1)];
+    return [$typ, $seg];
+}
+
+function rad_gewinn_buchen(int $uid, array $S): array
+{
+    $titel = 'Freier Eintritt (Gästeliste)';
+    if ($S['event_id'] > 0) {
+        $st = db()->prepare('SELECT titel FROM events WHERE id = ?');
+        $st->execute([$S['event_id']]);
+        $ev = $st->fetch();
+        if ($ev) {
+            $titel .= ' – ' . $ev['titel'];
+        }
+    }
+    $code = 'MFR-FREE:' . $uid . ':' . new_qr_token();
+    $verfall = date('Y-m-d H:i:s', time() + $S['gueltigkeit_tage'] * 86400);
+    db()->prepare("INSERT INTO gewinne (user_id, aktion_id, teilnahme_id, art, betrag, code, status, verfaellt_am) VALUES (?, 0, NULL, 'freikarte', 0, ?, 'offen', ?)")
+        ->execute([$uid, $code, $verfall]);
+    $gid = (int)db()->lastInsertId();
+    return ['id' => $gid, 'titel' => $titel, 'code' => $code, 'verfaellt_am' => $verfall];
+}
+
+function rad_buche_drehung(int $uid, string $ergebnis, int $segment, string $modus, ?array $S = null): array
+{
+    $S = $S ?: rad_settings();
+    $gewinn = null;
+    if ($ergebnis === 'gaesteliste') {
+        $gewinn = rad_gewinn_buchen($uid, $S);
+        set_setting('rad_streak_' . $uid, '0');
+    }
+    db()->prepare('INSERT INTO rad_drehungen (user_id, ergebnis, modus, segment, gewinn_id) VALUES (?, ?, ?, ?, ?)')
+        ->execute([$uid, $ergebnis, $modus, $segment, $gewinn ? (int)$gewinn['id'] : null]);
+    $gesperrtBis = null;
+    if ($ergebnis === 'niete') {
+        $streak = rad_streak($uid) + 1;
+        if ($streak >= 2) {
+            $gesperrtBis = date('Y-m-d H:i:s', time() + $S['sperre_minuten'] * 60);
+            set_setting('rad_sperr_bis_' . $uid, $gesperrtBis);
+            set_setting('rad_streak_' . $uid, '0');
+        } else {
+            set_setting('rad_streak_' . $uid, (string)$streak);
+        }
+    }
+    return ['ergebnis' => $ergebnis, 'gewinn' => $gewinn, 'gesperrt_bis' => $gesperrtBis, 'streak' => rad_streak($uid)];
+}
+
+function rad_statistik(): array
+{
+    return [
+        'drehungen' => (int)db()->query('SELECT COUNT(*) AS c FROM rad_drehungen')->fetch()['c'],
+        'gewinne' => (int)db()->query("SELECT COUNT(*) AS c FROM rad_drehungen WHERE ergebnis = 'gaesteliste'")->fetch()['c'],
+        'joker' => (int)db()->query("SELECT COUNT(*) AS c FROM rad_drehungen WHERE ergebnis = 'joker'")->fetch()['c'],
+        'heute' => (int)db()->query("SELECT COUNT(*) AS c FROM rad_drehungen WHERE erstellt_am >= '" . date('Y-m-d 00:00:00') . "'")->fetch()['c'],
+    ];
+}

@@ -542,6 +542,15 @@ function sqlite_schema(): array
             grund TEXT NOT NULL DEFAULT '',
             erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
         )",
+        "CREATE TABLE IF NOT EXISTS rad_drehungen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            ergebnis TEXT NOT NULL DEFAULT 'niete',
+            modus TEXT NOT NULL DEFAULT 'natuerlich',
+            segment INTEGER NOT NULL DEFAULT 0,
+            gewinn_id INTEGER DEFAULT NULL,
+            erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        )",
     ];
 }
 
@@ -970,6 +979,15 @@ function mysql_schema(): array
             von_user INT NOT NULL,
             gegen_user INT NOT NULL,
             grund TEXT NOT NULL,
+            erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS rad_drehungen (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NOT NULL,
+            ergebnis VARCHAR(20) NOT NULL DEFAULT 'niete',
+            modus VARCHAR(20) NOT NULL DEFAULT 'natuerlich',
+            segment INT NOT NULL DEFAULT 0,
+            gewinn_id INT DEFAULT NULL,
             erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     ];
