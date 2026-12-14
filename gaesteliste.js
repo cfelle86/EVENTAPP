@@ -29,6 +29,7 @@
     var cx = cw / 2, cy = chh / 2;
     var R = Math.min(cw, chh) * 0.45;
     var rInner = 0.40 * R;
+    var rPeg = 0.93 * R;
     var pegRadius = 0.018 * R;
     var BOGEN_LAENGE = twoPi * 0.90 * R / SEG_COUNT;
     var BALL_STANDARD = BOGEN_LAENGE / 2;
@@ -58,16 +59,14 @@
 
     var BALL_SCALE = Math.min(2, Math.max(1, parseFloat(window.RAD_BALL || '1.8') || 1.8));
     var ballRadius = BALL_STANDARD * BALL_SCALE;
-    var trackR = R - ballRadius - 2;
-    var rPeg = Math.max(rInner + ballRadius + pegRadius + 0.02 * R, R - 2 * ballRadius - pegRadius - 0.02 * R);
+    var trackR = rPeg - ballRadius - pegRadius;
     function frischeBallGroesse() {
         var s = BALL_SCALE;
         if (window.RAD_TEST && window.RAD_BALL_LIVE) {
             s = Math.min(2, Math.max(1, parseFloat(window.RAD_BALL_LIVE) || BALL_SCALE));
         }
         ballRadius = BALL_STANDARD * s;
-        trackR = R - ballRadius - 2;
-        rPeg = Math.max(rInner + ballRadius + pegRadius + 0.02 * R, R - 2 * ballRadius - pegRadius - 0.02 * R);
+        trackR = rPeg - ballRadius - pegRadius;
     }
     function elastizitaet() {
         var e = parseFloat(window.RAD_ELAST);
@@ -82,7 +81,7 @@
     var cfg = { laufzeit: 1, sens: 1 };
 
     var wheelAngle = 0, wheelVel = 0;
-    var bx = cx, by = cy + 0.90 * R;
+    var bx = cx, by = cy + trackR;
     var vx = 0, vy = 0;
     var isSettled = false, pocketOffset = null;
     var isDragging = false;
@@ -345,16 +344,9 @@
         var dx = bx - cx, dy = by - cy;
         var r = Math.hypot(dx, dy) || 0.0001;
         var ca = dx / r, sa = dy / r;
-        if (r < rPeg - 2) {
-            var vt = vx * (-sa) + vy * ca;
-            var vr = vx * ca + vy * sa;
-            vt += (wheelVel * r - vt) * Math.min(1, 1.2 * h);
-            vx = vr * ca + vt * (-sa);
-            vy = vr * sa + vt * ca;
-        }
-        if (r > trackR) {
-            bx = cx + ca * trackR;
-            by = cy + sa * trackR;
+        if (r > R - ballRadius) {
+            bx = cx + ca * (R - ballRadius);
+            by = cy + sa * (R - ballRadius);
             var vn = vx * ca + vy * sa;
             if (vn > 0) {
                 vx -= (1 + E) * vn * ca;
@@ -429,7 +421,7 @@
 
     function physique(dt) {
         if (!isFinite(bx) || !isFinite(by) || !isFinite(vx) || !isFinite(vy)) {
-            bx = cx; by = cy + 0.90 * R; vx = 0; vy = 0;
+            bx = cx; by = cy + trackR; vx = 0; vy = 0;
         }
         frischeBallGroesse();
         var wr = parseFloat(window.RAD_WIDERSTAND);
