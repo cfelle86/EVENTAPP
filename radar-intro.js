@@ -74,11 +74,13 @@ function startRadarIntro(map, opts)
     if ((opts.dimmung || 0) > 0) {
         dimEl = document.createElement('div');
         dimEl.className = 'radar-dim';
+        dimEl.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;background:#000;pointer-events:none;z-index:440;opacity:0;transition:opacity .7s ease;';
         container.appendChild(dimEl);
-        requestAnimationFrame(() => { if (dimEl) dimEl.style.opacity = String(opts.dimmung / 100); });
+        requestAnimationFrame(() => { requestAnimationFrame(() => { if (dimEl) dimEl.style.opacity = String((opts.dimmung || 0) / 100); }); });
     }
     canvas = document.createElement('canvas');
     canvas.className = 'radar-canvas';
+    canvas.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:450;transition:opacity .7s ease;';
     container.appendChild(canvas);
     skip = document.createElement('button');
     skip.className = 'btn small radar-skip';

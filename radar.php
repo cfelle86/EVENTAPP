@@ -125,7 +125,7 @@ include __DIR__ . '/header.php';
     </div>
 </div>
 
-<script src="radar-intro.js"></script>
+<script src="radar-intro.js?v=<?= filemtime(__DIR__ . '/radar-intro.js') ?>"></script>
 <script>
 const EV = <?= json_encode(['name' => $loc['name'], 'lat' => $loc['lat'], 'lng' => $loc['lng']]) ?>;
 const INTRO = { aktiv: <?= $showIntro ? 'true' : 'false' ?>, dauer: <?= json_encode($introSekunden) ?>, deckkraft: <?= json_encode($introDeckkraft) ?>, dimmung: <?= json_encode($introDimmung) ?> };

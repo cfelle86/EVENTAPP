@@ -74,7 +74,7 @@ include __DIR__ . '/../header.php';
     </form>
 </div>
 
-<script src="../radar-intro.js"></script>
+<script src="../radar-intro.js?v=<?= filemtime(__DIR__ . '/../radar-intro.js') ?>"></script>
 <script>
 const EV = <?= json_encode(['lat' => $loc['lat'], 'lng' => $loc['lng']]) ?>;
 const map = L.map('map').setView([EV.lat, EV.lng], 12);

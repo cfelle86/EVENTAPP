@@ -23,7 +23,7 @@ $navItems = [
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= h(APP_NAME) ?><?= isset($pageTitle) ? ' – ' . h($pageTitle) : '' ?></title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="<?= $base ?>style.css">
+<link rel="stylesheet" href="<?= $base ?>style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
