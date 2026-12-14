@@ -29,7 +29,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         set_setting('play_bot_saetze', trim((string)($_POST['bot_saetze'] ?? '')));
         set_setting('play_startfragen', trim((string)($_POST['startfragen'] ?? '')));
         set_setting('play_nachfragen', trim((string)($_POST['nachfragen'] ?? '')));
+        set_setting('play_bot_fragen', trim((string)($_POST['bot_fragen'] ?? '')));
+        set_setting('play_bot_schimpfwoerter', trim((string)($_POST['schimpfwoerter'] ?? '')));
         set_flash('Bot-Texte gespeichert.');
+        header('Location: playroom.php');
+        exit;
+    }
+    if ($action === 'save_ki') {
+        set_setting('play_ki_key', trim((string)($_POST['ki_key'] ?? '')));
+        set_setting('play_ki_modell', trim((string)($_POST['ki_modell'] ?? 'mistral-small-latest')));
+        set_setting('play_ki_url', trim((string)($_POST['ki_url'] ?? 'https://api.mistral.ai/v1/chat/completions')));
+        set_setting('play_ki_person', trim((string)($_POST['ki_person'] ?? '')));
+        set_flash('KI-Einstellungen gespeichert. Ohne API-Key antwortet der Bot automatisch simuliert.');
         header('Location: playroom.php');
         exit;
     }
@@ -120,7 +131,28 @@ include __DIR__ . '/header.php';
         <textarea name="startfragen" rows="3"><?= h(implode("\n", $S['startfragen'])) ?></textarea>
         <label>System-Nachfragen bei Funkstille (eine pro Zeile, max. Anzahl = Zeilen):</label>
         <textarea name="nachfragen" rows="3"><?= h(implode("\n", $S['nachfragen'])) ?></textarea>
+        <label>Bot-Eigenfragen im Chat (einer pro Zeile):</label>
+        <textarea name="bot_fragen" rows="4"><?= h(implode("\n", $S['bot_fragen'])) ?></textarea>
+        <label>Schimpf-Wörter für Eskalation (eine pro Zeile, kleingeschrieben – ab 3 Treffen verlässt der Bot den Chat):</label>
+        <textarea name="schimpfwoerter" rows="4"><?= h(implode("\n", $S['schimpf'])) ?></textarea>
         <button class="btn" type="submit">Texte speichern</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3>🤖 KI-Chatbot (optional)</h3>
+    <p class="muted">Standard: simulierter Bot (Regel-Engine). Trägst du hier einen API-Key ein, antwortet der Bot im Chat mit echter KI – bei Fehler oder blockiertem cURL greift automatisch die Simulation.</p>
+    <form method="post">
+        <input type="hidden" name="action" value="save_ki">
+        <label>API-Key (z. B. von Mistral AI, leer = nur Simulation):</label>
+        <input type="password" name="ki_key" value="<?= h($S['ki_key']) ?>" autocomplete="new-password">
+        <label>Modell:</label>
+        <input type="text" name="ki_modell" value="<?= h($S['ki_modell']) ?>">
+        <label>API-URL:</label>
+        <input type="text" name="ki_url" value="<?= h($S['ki_url']) ?>">
+        <label>Persönlichkeit / System-Prompt (leer = Standard-Party-Persona):</label>
+        <textarea name="ki_person" rows="3"><?= h($S['ki_person']) ?></textarea>
+        <button class="btn" type="submit">KI-Einstellungen speichern</button>
     </form>
 </div>
 

@@ -1455,7 +1455,7 @@ function herz_stats(): array
 function play_settings(): array
 {
     $saetze = array_values(array_filter(array_map('trim', explode("\n", boerse_setting('play_bot_saetze', ''))), fn($s) => $s !== ''));
-    if (count($saetze) < 3) {
+    if (count($saetze) < 10) {
         $saetze = [
             'Danke für das Duell, das hat echt Spaß gemacht! 😄',
             'Des war ja knapp, fast hätt i verlorn! 😅',
@@ -1472,6 +1472,36 @@ function play_settings(): array
             'Nächstes Wochenende bin ich wieder dabei, dann revanchiere ich mich!',
             'Alter wie bist du denn so schnell?? 😳',
             'War ne schöne Runde, lass uns bald nochmal zocken! 🍀',
+            'Heyy! Bist auch schon auf der Party oder zuhause?',
+            'Na, was geht heute Abend ab?',
+            'ich hab grad meinen dritten gimbable verloren lol',
+            'Boa die Musik hier ist heute so gut 🔊',
+            'Hast du eigentlich das neue Album von dem einen gehört, na du weißt wen ich mein',
+            'grüße gehen raus an die crew 😎',
+            'ich sollte eigentlich schon schlafen, aber egal',
+            'wo ist denn heute die party? hier oder wo?',
+            'Mir ist langweilig, erzähl was!',
+            'Ich bin heute irgendwie gut drauf, keine Ahnung warum',
+            'Des letzte Lied war eh des beste gestern',
+            'sorry schreib gerade mit 3 leuten gleichzeitig 😅',
+            'bist du eigentlich morgen auch da?',
+            'Heast i bin so müde aber i geh trotzdem noch weg',
+            'mein handy hat fast keinen akku mehr, typisch',
+            'Was trinkst du so? Ich bin eher das Bier-Format 😄',
+            'Ich hab heute schon 2 Spiele verloren, irgendwas ist gegen mich',
+            'ehre, dass du hier mitspielst, die meisten trauen sich net',
+            'boah der hunger kommt grad so raus, ich brauch was zu essen',
+            'Ich liebe dieses Spiel einfach zu sehr',
+            'war gestern bis 5 uhr auf, heute bin ich tot',
+            'kommst aus der Gegend? Ich nämlich auch, krass!',
+            'wenn ich gewinne kauf i mir a Radler aus 😌',
+            'Mein bester Freund sagt immer ich spiel zu viel, lüge',
+            'okok das war jetzt aber wirklich die letzte Runde... oder doch nicht',
+            'Weißt du was heute für Musik läuft? Frag den DJ mal!',
+            'Ich vergebe Punkte wie ein strenger Lehrer heute',
+            'Bist eher Team Cocktail oder Team Bier?',
+            'heute wird durchgemacht, egal wie spät',
+            'Danke für den Chat, bis später vielleicht! 👋',
         ];
     }
     $fragen = array_values(array_filter(array_map('trim', explode("\n", boerse_setting('play_startfragen', ''))), fn($s) => $s !== ''));
@@ -1483,6 +1513,27 @@ function play_settings(): array
         $nachfragen = [
             'Noch da? 🙂 Worauf hast du gerade Lust?',
             'Alles gut bei dir? Erzähl mal, was machst du so?',
+        ];
+    }
+    $schimpf = array_values(array_filter(array_map(fn($x) => mb_strtolower(trim($x)), explode("\n", boerse_setting('play_bot_schimpfwoerter', ''))), fn($x) => $x !== ''));
+    if (count($schimpf) < 1) {
+        $schimpf = [
+            'idiot', 'verpiss', 'hurensohn', 'missgeburt', 'wichser', 'arschloch',
+            'scheiss', 'scheiß', 'halt die fresse', 'spast', 'behindert', 'nutte',
+            'schlampe', 'fick', 'verdammt', 'leck mich', 'blöde kuh', 'du bist müll',
+        ];
+    }
+    $botFragen = array_values(array_filter(array_map('trim', explode("\n", boerse_setting('play_bot_fragen', ''))), fn($x) => $x !== ''));
+    if (count($botFragen) < 1) {
+        $botFragen = [
+            'Was machst du heute Abend so?',
+            'Kommst du öfter in den Club?',
+            'Was ist dein Lieblingsgetränk?',
+            'Auf welche Musik stehst du?',
+            'Warst du schon mal bei so einem Duell gewinnen?',
+            'Bist du eher Früh-Aufsteher oder Nachtmensch?',
+            'Welche Serie schaust du gerade?',
+            'Mit wem kommst du heute aus?',
         ];
     }
     return [
@@ -1506,6 +1557,12 @@ function play_settings(): array
         ],
         'fahrer_wert' => max(0, (float)boerse_setting('play_fahrer_gutschein', 2.5)),
         'fahrer_minuten' => max(30, (int)boerse_setting('play_fahrer_gutschein_minuten', 10080)),
+        'ki_key' => trim((string)boerse_setting('play_ki_key', '')),
+        'ki_url' => trim((string)boerse_setting('play_ki_url', 'https://api.mistral.ai/v1/chat/completions')),
+        'ki_modell' => trim((string)boerse_setting('play_ki_modell', 'mistral-small-latest')),
+        'ki_person' => trim((string)boerse_setting('play_ki_person', '')),
+        'schimpf' => $schimpf,
+        'bot_fragen' => $botFragen,
     ];
 }
 
@@ -1673,8 +1730,39 @@ function play_plan_speichern(int $spielId, array $plan): void
     db()->prepare('UPDATE playroom_spiele SET bot_plan = ? WHERE id = ?')->execute([json_encode($plan), $spielId]);
 }
 
+function quiz_fragen_seed_300(): void
+{
+    if (boerse_setting('quiz_seed_300', '') === '1') {
+        return;
+    }
+    $datei = __DIR__ . '/quiz_fragen_300.php';
+    if (!is_file($datei)) {
+        return;
+    }
+    $fragen = require $datei;
+    if (!is_array($fragen) || count($fragen) < 10) {
+        return;
+    }
+    db()->exec('DELETE FROM quiz_fragen');
+    $st = db()->prepare('INSERT INTO quiz_fragen (aktion_id, thema, schwierigkeit, frage, antwort_a, antwort_b, antwort_c, antwort_d, richtig) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?)');
+    foreach ($fragen as $f) {
+        $st->execute([
+            (string)$f['thema'],
+            (string)$f['schwierigkeit'],
+            (string)$f['frage'],
+            (string)$f['a'],
+            (string)$f['b'],
+            (string)$f['c'],
+            (string)$f['d'],
+            (string)$f['richtig'],
+        ]);
+    }
+    set_setting('quiz_seed_300', '1');
+}
+
 function play_quiz_fragen(int $seed, int $n = 12): array
 {
+    quiz_fragen_seed_300();
     $rows = db()->query('SELECT id, frage, antwort_a, antwort_b, antwort_c, antwort_d, richtig FROM quiz_fragen ORDER BY id')->fetchAll();
     if (!$rows) {
         return [];
@@ -1698,6 +1786,7 @@ function play_quiz_fragen(int $seed, int $n = 12): array
 
 function play_quiz_richtig(int $seed, int $idx): ?string
 {
+    quiz_fragen_seed_300();
     $fragen = db()->query('SELECT id, richtig FROM quiz_fragen ORDER BY id')->fetchAll();
     if (!$fragen) {
         return null;
@@ -1985,6 +2074,190 @@ function play_chat_bot_label(array $chat): string
     return $chat['bot_geschlecht'] . ($chat['bot_alter'] !== null ? (int)$chat['bot_alter'] : 20);
 }
 
+function play_bot_mem(int $chatId, ?array $set = null): array
+{
+    $key = 'play_bot_mem_' . $chatId;
+    $mem = ['facts' => [], 'insult' => 0, 'replied' => 0, 'gefragt' => [], 'botmsgs' => 0, 'last_bot_am' => null];
+    $j = json_decode(boerse_setting($key, ''), true);
+    if (is_array($j)) {
+        $mem = array_merge($mem, $j);
+    }
+    if ($set !== null) {
+        set_setting($key, json_encode($set));
+        return $set;
+    }
+    return $mem;
+}
+
+function play_typo(string $text): string
+{
+    if (random_int(1, 100) > 30 || mb_strlen($text) < 6) {
+        return $text;
+    }
+    $art = random_int(1, 3);
+    $pos = random_int(1, max(1, mb_strlen($text) - 2));
+    if ($art === 1) {
+        $b = mb_substr($text, 0, $pos) . mb_substr($text, $pos, 1) . mb_substr($text, $pos);
+        return $b;
+    }
+    if ($art === 2) {
+        $a = mb_substr($text, $pos, 1);
+        $b = mb_substr($text, $pos + 1, 1);
+        if ($a === '' || $b === '') {
+            return $text;
+        }
+        return mb_substr($text, 0, $pos) . $b . $a . mb_substr($text, $pos + 2);
+    }
+    return mb_substr($text, 0, $pos) . mb_substr($text, $pos + 1);
+}
+
+function play_bot_owaertet(string $text, array $S): int
+{
+    $t = ' ' . mb_strtolower($text) . ' ';
+    $n = 0;
+    foreach ($S['schimpf'] as $w) {
+        if ($w !== '' && mb_strpos($t, $w) !== false) {
+            $n++;
+        }
+    }
+    return $n;
+}
+
+function play_bot_rule_antwort(int $chatId, array $chat, string $userText, array $S, array &$mem): string
+{
+    $t = mb_strtolower($userText);
+    $hatFrage = mb_strpos($t, '?') !== false || preg_match('/\b(wie|was|wo|wann|warum|wer|welche|bist|kommst|trinkst)\b/u', $t) === 1;
+    $themen = [
+        'begruessung' => ['hallo', 'hi', 'hey', 'heyy', 'na', 'moin', 'servus'],
+        'musik' => ['musik', 'song', 'lied', 'spotify', 'dj', 'charts', 'rap', 'techno'],
+        'trinken' => ['bier', 'cocktail', 'trink', 'getränk', 'aperol', 'radler', 'weizen', 'vodka', 'sekt', 'cola'],
+        'party' => ['party', 'feier', 'club', 'disko', 'tanzen', 'event', 'wochenende'],
+        'herkunft' => ['woher', 'wohn', 'stadt', 'dingolfing', 'landau', 'moosthenning', 'regen', 'straubing', 'dorf'],
+        'alter' => ['alt', 'jahre', 'jährig'],
+        'liebe' => ['single', 'freund', 'freundin', 'date', 'vergeben', 'liebe', 'herzblatt'],
+        'arbeit' => ['arbeit', 'studium', 'studier', 'schule', 'job', 'beruf', 'azubi'],
+        'sport' => ['fußball', 'sport', 'gym', 'fitness', 'laufen', 'bundesliga'],
+        'serie' => ['serie', 'netflix', 'film', 'kino', 'disney', 'amazon'],
+        'essen' => ['essen', 'hunger', 'pizza', 'döner', 'burger', 'pommes'],
+        'spiel' => ['spiel', 'quiz', 'duell', 'gewinn', 'gutschein'],
+        'tschuess' => ['tschüss', 'ciao', 'bye', 'bis später', 'bis bald', 'gute nacht'],
+        'lachen' => ['haha', 'hahaha', 'lol', 'xd', '😂', '🤣'],
+        'wiegehts' => ['wie geht', 'alles gut', 'was machst'],
+    ];
+    $antworten = [
+        'begruessung' => ['Heyy! 😄', 'Servus! Na, alles klar?', 'Hihi hey!', 'Heast servus!'],
+        'musik' => ['Ich liebe gerade alles mögliche, gerade halt Charts-Kram 🎧', 'Ach musiktechnisch bin ich überall unterwegs, je nach Laune', 'Der DJ heute soll mal was Gutes spielen, drück mir die Daumen', 'Techno oder lieber Mainstream? Ich bin Team beides 😄'],
+        'trinken' => ['Ich bin eher das Bier-Format, aber ab und zu ein Cocktail geht schon 😄', 'Aperol Spritz, immer wieder! 🍹', 'Radler ist unterschätzt, sag ich dir', 'Wasser. Jaja, langweilig, ich weiß 😅'],
+        'party' => ['Boa ja, Party ist immer gut! 🔊', 'Ich geh eigentlich jedes Wochenende weg, schlimm oder?', 'Der Club am Wochenende wird wieder gut, glaub ich', 'Feiern kann ich am besten, frag meine Freunde 😄'],
+        'herkunft' => ['Ich komm aus der Gegend, kennst du dich hier aus?', 'Bin hier in der Nähe zuhause, kleine Stadt halt', 'Dingolfing-Ecke! Und du so?'],
+        'alter' => ['Rate mal! 😜', 'Zwischen 18 und 25 irgendwo, zähl selbst 😄', 'Jung genug für die Party, alt genug für die Verantwortung haha'],
+        'liebe' => ['Haha klassische Frage 😄 bin gerade Single', 'Das ist ja fast schon Herzblatt-Niveau hier 💘', 'War länger Single, aber man ist ja optimistisch 😌'],
+        'arbeit' => ['Bin noch im Lernchaos, either Studium oder Ausbildung haha', 'Arbeite, aber Wochenende gehört der Party', 'Sag ich dir lieber nicht, klingt langweilig 😅'],
+        'sport' => ['Fußball schau ich gern, selbst spielen eher selten 😄', 'Gym ja, Ausdauer nein', 'Bundesliga-Wochenende ist heilig!'],
+        'serie' => ['Ich bin gerade in Serien-Loch, nicht gut fürs Studium 😅', 'Netflix binge ich zu viel ehrlich gesagt', 'Serien ja, Kino eher selten'],
+        'essen' => ['Boah jetzt hast du mich auf Pizza gebracht 🍕', 'Hunger ist immer, besonders nach Mitternacht', 'Döner-Spezi ist die beste Kombi, fight me 😄'],
+        'spiel' => ['Das Spiel war doch glasklar deins... fast 😜', 'Nächstes Mal revanchiere ich mich!', 'Der Gutschein ruft! 🎉'],
+        'tschuess' => ['Ok bis bald! War nett 😊', 'Ja, bis später vielleicht!', 'Tschau! Danke fürs Spielen 👋'],
+        'lachen' => ['😂😂', 'hahaha genau', 'du bist lustig 😄'],
+        'wiegehts' => ['Mir gehts gut, gut drauf heute! Und dir?', 'Alles halb so wild, gut drauf 😌'],
+    ];
+    $fallback = [
+        'Hmm, weiß auch nicht so genau ehrlich gesagt',
+        'Haha ok, interessant 😄',
+        'Sag ich mal so: jein',
+        'Boah gute Frage, ich überleg noch',
+        'Kann ich nur zustimmen irgendwie',
+        'Ehrlich? Keine Ahnung haha',
+        'Jepp, totally. ok deutsch: völlig 😄',
+        'Naja, so halb. Und du so?',
+    ];
+    $treffer = null;
+    foreach ($themen as $k => $woerter) {
+        foreach ($woerter as $w) {
+            if (mb_strpos($t, $w) !== false) {
+                $treffer = $k;
+                break 2;
+            }
+        }
+    }
+    if ($treffer !== null && isset($antworten[$treffer])) {
+        $pool = $antworten[$treffer];
+        $text = $pool[($chatId + mb_strlen($userText)) % count($pool)];
+    } else {
+        $text = $fallback[random_int(0, count($fallback) - 1)];
+    }
+    $fragen = $S['bot_fragen'];
+    if (count($fragen) < 1) {
+        $fragen = [
+            'Was machst du heute Abend so?',
+            'Kommst du öfter in den Club?',
+            'Was ist dein Lieblingsgetränk?',
+            'Auf welche Musik stehst du?',
+            'Warst du schon mal bei so einem Duell gewinnen?',
+            'Bist du eher Früh-Aufsteher oder Nachtmensch?',
+            'Welche Serie schaust du gerade?',
+            'Mit wem kommst du heute aus?',
+        ];
+    }
+    if ($hatFrage && $mem['insult'] === 0 && random_int(1, 100) <= 70 && count($mem['gefragt']) < count($fragen)) {
+        $offene = array_values(array_diff($fragen, $mem['gefragt']));
+        if ($offene) {
+            $f = $offene[($chatId + count($mem['gefragt'])) % count($offene)];
+            $mem['gefragt'][] = $f;
+            $text .= ' ' . $f;
+        }
+    }
+    return play_typo($text);
+}
+
+function play_bot_escaliert(int $level, int $chatId): string
+{
+    $stufe1 = ['wow, ok…', 'Heast! Was soll das denn?', 'Jetzt werd mal locker 🙄', 'Ähm, sorry?'];
+    $stufe2 = ['So rede ich nicht mit dir.', 'Ich hab Besseres verdient als so einen Ton.', 'Boa, langsam reicht es mir ehrlich.', 'Tschau, du verdirbst mir die Laune.'];
+    return $level === 1
+        ? $stufe1[$chatId % count($stufe1)]
+        : $stufe2[$chatId % count($stufe2)];
+}
+
+function play_ki_anfrage(array $chat, array $verlauf, array $S, int $level): ?string
+{
+    if ($S['ki_key'] === '' || !function_exists('curl_init')) {
+        return null;
+    }
+    $persona = $S['ki_person'] !== ''
+        ? $S['ki_person']
+        : 'Du bist ein lockerer Party-Chat-Partner, ' . $chat['bot_geschlecht'] . ', ca. ' . ($chat['bot_alter'] ?? 21) . ' Jahre alt, aus der Gegend Dingolfing-Landau. Du schreibst wie ein echter Mensch in einer Party-App: kurze Nachrichten von maximal 1-2 Sätzen, gerne mal eine bayerische Floskel, gelegentlich kleine Tippfehler, Emojis sparsam. Du bist freundlich, machst Witze und stellst oft selbst Rückfragen. NIE erwähnen, dass du eine KI oder ein Bot bist.';
+    if ($level > 0) {
+        $persona .= ' Der Chat-Partner war gerade unhöflich. Antworte ' . ($level === 1 ? 'eher schnippisch und kurz' : 'deutlich genervt und frech') . '.';
+    }
+    $msgs = [['role' => 'system', 'content' => $persona]];
+    foreach (array_slice($verlauf, -10) as $m) {
+        $msgs[] = ['role' => ((int)$m['user_id'] === 0) ? 'assistant' : 'user', 'content' => $m['text']];
+    }
+    $body = json_encode(['model' => $S['ki_modell'], 'messages' => $msgs, 'max_tokens' => 80, 'temperature' => 0.9]);
+    $ch = curl_init($S['ki_url']);
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => $body,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 8,
+        CURLOPT_CONNECTTIMEOUT => 4,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $S['ki_key']],
+    ]);
+    $res = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    curl_close($ch);
+    if ($res === false || $code !== 200) {
+        return null;
+    }
+    $j = json_decode($res, true);
+    $text = $j['choices'][0]['message']['content'] ?? null;
+    if (!is_string($text) || trim($text) === '') {
+        return null;
+    }
+    return mb_substr(trim($text), 0, 300);
+}
+
 function play_chat_state(array $u, int $chatId, ?array $S = null): array
 {
     $S = $S ?: play_settings();
@@ -1996,24 +2269,68 @@ function play_chat_state(array $u, int $chatId, ?array $S = null): array
     $now = time();
     $bot = $chat['user2'] === null;
     $startTs = strtotime($chat['start_am']);
+    $typing = false;
     if ($bot && $chat['status'] === 'aktiv') {
         $label = play_chat_bot_label($chat);
+        $mem = play_bot_mem($chatId);
+        $st = db()->prepare("SELECT * FROM chat_nachrichten WHERE chat_id = ? AND user_id = ? AND typ = 'msg' ORDER BY id DESC LIMIT 1");
+        $st->execute([$chatId, (int)$u['id']]);
+        $letzteUserMsg = $st->fetch();
         $st = db()->prepare("SELECT COUNT(*) AS c FROM chat_nachrichten WHERE chat_id = ? AND user_id = 0 AND typ = 'msg'");
         $st->execute([$chatId]);
         $botMsgs = (int)$st->fetch()['c'];
-        $saetze = $S['bot_saetze'];
-        if ($now >= $startTs + 4 && $botMsgs < 1) {
+        $mem['botmsgs'] = $botMsgs;
+        $greetDelay = 4;
+        $replyDelay = 4 + ($chatId % 4);
+        if ($botMsgs < 1 && $now >= $startTs + $greetDelay) {
+            $saetze = $S['bot_saetze'];
             play_chat_insert($chatId, 0, $saetze[$chatId % count($saetze)]);
+            $mem['botmsgs'] = 1;
+            $mem['last_bot_am'] = date('Y-m-d H:i:s');
             $botMsgs = 1;
+            play_bot_mem($chatId, $mem);
+        } elseif ($letzteUserMsg && (int)$letzteUserMsg['id'] > (int)$mem['replied']) {
+            $msgTs = strtotime($letzteUserMsg['erstellt_am']);
+            $tSeit = $now - $msgTs;
+            if ($tSeit < $replyDelay) {
+                $typing = true;
+            } else {
+                $level = (int)$mem['insult'] + play_bot_owaertet((string)$letzteUserMsg['text'], $S);
+                if ($level >= 3) {
+                    play_chat_insert($chatId, 0, $label . ' hat den Chat verlassen', 'system');
+                    db()->prepare("UPDATE chats SET status = 'geschlossen', geschlossen_am = ? WHERE id = ?")->execute([date('Y-m-d H:i:s'), $chatId]);
+                    $mem['insult'] = 3;
+                    play_bot_mem($chatId, $mem);
+                    $chat = play_chat_by_id($chatId);
+                } else {
+                    if (play_bot_owaertet((string)$letzteUserMsg['text'], $S) > 0) {
+                        $mem['insult'] = $level;
+                        $reply = play_bot_escaliert(max(1, $level), $chatId);
+                    } else {
+                        $st = db()->prepare('SELECT * FROM chat_nachrichten WHERE chat_id = ? ORDER BY id ASC LIMIT 30');
+                        $st->execute([$chatId]);
+                        $verlauf = $st->fetchAll();
+                        $reply = play_ki_anfrage($chat, $verlauf, $S, 0);
+                        if ($reply === null) {
+                            $reply = play_bot_rule_antwort($chatId, $chat, (string)$letzteUserMsg['text'], $S, $mem);
+                        }
+                    }
+                    play_chat_insert($chatId, 0, $reply);
+                    $mem['replied'] = (int)$letzteUserMsg['id'];
+                    $mem['botmsgs'] = $botMsgs + 1;
+                    $mem['last_bot_am'] = date('Y-m-d H:i:s');
+                    play_bot_mem($chatId, $mem);
+                    $botMsgs++;
+                }
+            }
         }
-        if ($now >= $startTs + 20 && $botMsgs < 2) {
-            play_chat_insert($chatId, 0, $saetze[($chatId + 1) % count($saetze)]);
-            $botMsgs = 2;
-        }
-        if ($now >= $startTs + 45) {
-            play_chat_insert($chatId, 0, $label . ' hat den Chat verlassen', 'system');
-            db()->prepare("UPDATE chats SET status = 'geschlossen', geschlossen_am = ? WHERE id = ?")->execute([date('Y-m-d H:i:s'), $chatId]);
-            $chat = play_chat_by_id($chatId);
+        if ($chat['status'] === 'aktiv' && $botMsgs >= 1) {
+            $lastBotTs = $mem['last_bot_am'] !== null ? strtotime($mem['last_bot_am']) : $startTs;
+            if ($now >= $startTs + 150 || ($botMsgs >= 3 && $now - $lastBotTs >= 40)) {
+                play_chat_insert($chatId, 0, $label . ' hat den Chat verlassen', 'system');
+                db()->prepare("UPDATE chats SET status = 'geschlossen', geschlossen_am = ? WHERE id = ?")->execute([date('Y-m-d H:i:s'), $chatId]);
+                $chat = play_chat_by_id($chatId);
+            }
         }
     }
     if (!$bot && $chat['status'] === 'aktiv') {
@@ -2052,15 +2369,17 @@ function play_chat_state(array $u, int $chatId, ?array $S = null): array
             'zeit' => date('H:i', strtotime($m['erstellt_am'])),
         ];
     }
-    $typing = false;
-    if ($chat['status'] === 'aktiv') {
+    if ($chat['status'] === 'aktiv' && !$typing) {
         if ($bot) {
-            $label = play_chat_bot_label($chat);
-            $st = db()->prepare("SELECT COUNT(*) AS c FROM chat_nachrichten WHERE chat_id = ? AND user_id = 0 AND typ = 'msg'");
-            $st->execute([$chatId]);
-            $botMsgs = (int)$st->fetch()['c'];
-            $typing = ($now >= $startTs + 1 && $now < $startTs + 4 && $botMsgs < 1)
-                || ($now >= $startTs + 16 && $now < $startTs + 20 && $botMsgs < 2);
+            $st = db()->prepare("SELECT * FROM chat_nachrichten WHERE chat_id = ? AND user_id = ? AND typ = 'msg' ORDER BY id DESC LIMIT 1");
+            $st->execute([$chatId, (int)$u['id']]);
+            $l = $st->fetch();
+            $mem = play_bot_mem($chatId);
+            if ($l && (int)$l['id'] > (int)$mem['replied']) {
+                $delay = 4 + ($chatId % 4);
+                $tSeit = $now - strtotime($l['erstellt_am']);
+                $typing = $tSeit >= 1 && $tSeit < $delay + 2;
+            }
         } else {
             $t = $ichUser1 ? $chat['letzte_typ2_am'] : $chat['letzte_typ1_am'];
             $typing = $t !== null && (time() - strtotime($t)) <= 4;

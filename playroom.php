@@ -76,7 +76,7 @@ include __DIR__ . '/header.php';
         </div>
         <div class="mm-cloud" id="mm-cloud" hidden></div>
         <div class="mm-reveal" id="mm-reveal" hidden></div>
-        <p class="mm-text" id="mm-text">Warte auf Gegner …</p>
+        <p class="mm-text" id="mm-text">Warte kurz, bis dein Gegner den Raum betritt …</p>
     </div>
     <div class="score-bar" id="score-bar" hidden>
         <span>Du <strong id="score-ich">0</strong></span>
@@ -99,7 +99,6 @@ include __DIR__ . '/header.php';
         <div class="chat-karte">
             <div class="chat-head">
                 <span class="gegner-chip" id="chat-gegner">??</span>
-                <span class="typing" id="chat-typing" hidden><span class="dots"><i>.</i><i>.</i><i>.</i></span> schreibt</span>
                 <button class="btn small ghost" id="chat-actions-btn" type="button">⋯</button>
                 <button class="btn small ghost" id="chat-close-btn" type="button">✕</button>
             </div>

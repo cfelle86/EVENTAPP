@@ -17,7 +17,7 @@
     function mmStart(ausgewaehlt) {
         arena.hidden = false;
         $('mm-box').hidden = false;
-        $('mm-text').textContent = 'Warte auf Gegner …';
+        $('mm-text').textContent = 'Warte kurz, bis dein Gegner den Raum betritt …';
         var ring = $('mm-ring');
         ring.hidden = false;
         ring.style.animationDuration = '2.4s';
@@ -455,22 +455,19 @@
         $('chat-gegner').textContent = r.gegner_label || '??';
         var box = $('chat-msgs');
         var last = box.getAttribute('data-last') || '';
-        var sig = r.nachrichten.map(function (m) { return m.id; }).join(',') + '|' + r.status;
+        var sig = r.nachrichten.map(function (m) { return m.id; }).join(',') + '|' + r.status + '|' + (r.typing ? '1' : '0');
         if (sig !== last) {
-            box.innerHTML = r.nachrichten.map(function (m) {
+            var html = r.nachrichten.map(function (m) {
                 var klasse = m.typ === 'system' ? 'sys' : (m.typ === 'nachfrage' ? 'nachfrage' : (m.ich ? 'ich' : 'opp'));
                 var abs = m.typ === 'system' ? '' : (m.ich ? 'Du' : (r.gegner_label || '??'));
                 return '<div class="chat-msg ' + klasse + '">' + (abs ? '<span class="von">' + esc(abs) + '</span>' : '') + esc(m.text) + '<span class="zeit">' + m.zeit + '</span></div>';
-            }).join('');
+            });
+            if (r.typing && r.status !== 'geschlossen') {
+                html.push('<div class="chat-msg opp typing-bubble"><span class="von">' + esc(r.gegner_label || '??') + '</span>Schreibt<span class="dots"><i>.</i><i>.</i><i>.</i></span></div>');
+            }
+            box.innerHTML = html.join('');
             box.scrollTop = box.scrollHeight;
             box.setAttribute('data-last', sig);
-        }
-        var typ = $('chat-typing');
-        if (r.typing) {
-            typ.hidden = false;
-            typ.setAttribute('data-von', r.gegner_label || '');
-        } else {
-            typ.hidden = true;
         }
         var cd = $('chat-countdown');
         if (r.countdown !== undefined && r.countdown !== null) {

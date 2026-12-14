@@ -4,6 +4,7 @@ require_once __DIR__ . '/../lib.php';
 $pageTitle = 'Aktionen & Spiele';
 $base = '../';
 $u = require_admin();
+quiz_fragen_seed_300();
 
 $typen = ['quiz' => '🧠 Schnellquiz', 'rad' => '🎡 Glücksrad', 'rubbellos' => '🎟️ Rubbellos'];
 $schwierigkeiten = ['leicht' => 'Leicht', 'mittel' => 'Mittel', 'schwer' => 'Schwer'];

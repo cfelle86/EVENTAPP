@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const APP_NAME = 'Mitfahr-Radar';
-const APP_BUILD = '2024-12-14-d';
+const APP_BUILD = '2024-12-14-e';
 
 const DEMO_MODE = true;
 
