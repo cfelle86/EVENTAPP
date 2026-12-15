@@ -47,19 +47,13 @@
         return Math.min(5, Math.max(0.2, s));
     }
 
-    var SEG_DATEN = [
-        ['10.000', 'g'], ['50.000', 'b'], ['15.000', 'g'], ['10.000', 'b'], ['15.000', 'g'],
-        ['10.000', 'b'], ['5.000', 'g'], ['25.000', 'b'], ['10.000', 'g'], ['Joker', 'r'],
-        ['15.000', 'b'], ['5.000', 'g'], ['10.000', 'b'], ['15.000', 'g'], ['5.000', 'b'],
-        ['10.000', 'g'], ['15.000', 'b'], ['5.000', 'g'], ['10.000', 'b'], ['15.000', 'g'],
-        ['5.000', 'b'], ['10.000', 'g'], ['150.000', 'b'], ['5.000', 'g'], ['10.000', 'b'],
-        ['5.000', 'g'], ['15.000', 'b'], ['25.000', 'g'], ['5.000', 'b'], ['10.000', 'g'],
-        ['Joker', 'r'], ['5.000', 'g'], ['10.000', 'b'], ['5.000', 'g'], ['15.000', 'b'],
-        ['10.000', 'g'], ['5.000', 'b']
-    ];
+    var SEG_DATEN = [];
+    for (var si = 0; si < 37; si++) { SEG_DATEN.push(['', 'g']); }
+    [1, 7, 22].forEach(function (gi) { SEG_DATEN[gi] = ['Gewonnen', 'b']; });
+    [9, 30].forEach(function (ji) { SEG_DATEN[ji] = ['Joker', 'r']; });
     var SEG_FARBE = {
-        g: { bg: '#FFD60A', fg: '#1565C0', hell: '#FFF59D' },
-        b: { bg: '#1976D2', fg: '#FFD60A', hell: '#64B5F6' },
+        g: { bg: '#888888', fg: '#FFFFFF', hell: '#c9c9c9' },
+        b: { bg: '#1976D2', fg: '#FFFFFF', hell: '#64B5F6' },
         r: { bg: '#E53935', fg: '#FFFFFF', hell: '#FF8A80' }
     };
 
@@ -301,9 +295,9 @@
         rctx.beginPath();
         rctx.arc(0, 0, R, 0, twoPi);
         rctx.arc(0, 0, bandEnd, 0, twoPi, true);
-        rctx.fillStyle = '#FFD60A';
+        rctx.fillStyle = '#888888';
         rctx.fill();
-        rctx.strokeStyle = '#FFD60A';
+        rctx.strokeStyle = '#FFFFFF';
         rctx.lineWidth = 2.5;
         for (var i = 0; i < SEG_COUNT; i++) {
             var a0 = i * SECTOR, a1 = a0 + SECTOR;
@@ -393,31 +387,36 @@
             var ba = Math.atan2(by - cy, bx - cx);
             var relG = (((ba - wheelAngle) % twoPi) + twoPi) % twoPi;
             var segG = Math.floor(relG / SECTOR) % SEG_COUNT;
-            var fG = SEG_FARBE[SEG_DATEN[segG][1]];
-            ctx.save();
-            ctx.translate(cx, cy);
-            ctx.rotate(wheelAngle);
-            ctx.beginPath();
-            ctx.arc(0, 0, bandEnd, segG * SECTOR, (segG + 1) * SECTOR);
-            ctx.arc(0, 0, rInner, (segG + 1) * SECTOR, segG * SECTOR, true);
-            ctx.closePath();
-            ctx.globalAlpha = 0.85;
-            ctx.fillStyle = fG.hell;
-            ctx.fill();
-            ctx.globalAlpha = 1;
-            ctx.rotate(segG * SECTOR + SECTOR / 2);
-            ctx.fillStyle = fG.fg;
-            ctx.font = labelFont;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(SEG_DATEN[segG][0], (rInner + bandEnd) / 2, 0);
-            ctx.restore();
+            var still = !laeuft && !isDragging && Math.abs(wheelVel) < 0.001;
+            var leuchtet = still ? (Math.floor(performance.now() / 600) % 2 === 0) : true;
+            if (leuchtet) {
+                var fG = SEG_FARBE[SEG_DATEN[segG][1]];
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(wheelAngle);
+                ctx.beginPath();
+                ctx.arc(0, 0, bandEnd, segG * SECTOR, (segG + 1) * SECTOR);
+                ctx.arc(0, 0, rInner, (segG + 1) * SECTOR, segG * SECTOR, true);
+                ctx.closePath();
+                ctx.globalAlpha = 0.85;
+                ctx.fillStyle = fG.hell;
+                ctx.fill();
+                ctx.globalAlpha = 1;
+                ctx.rotate(segG * SECTOR + SECTOR / 2);
+                ctx.fillStyle = fG.fg;
+                ctx.font = labelFont;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                var lt = SEG_DATEN[segG][0];
+                if (lt) ctx.fillText(lt, (rInner + bandEnd) / 2, 0);
+                ctx.restore();
+            }
         }
         ctx.beginPath();
         ctx.arc(cx, cy, rInner, 0, twoPi);
-        ctx.fillStyle = '#FFD60A';
+        ctx.fillStyle = '#1b1f2a';
         ctx.fill();
-        ctx.strokeStyle = '#FFD60A';
+        ctx.strokeStyle = '#0d0f15';
         ctx.lineWidth = 4;
         ctx.stroke();
         ctx.fillStyle = '#ffffff';
