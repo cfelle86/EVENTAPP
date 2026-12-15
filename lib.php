@@ -2525,13 +2525,54 @@ function rad_settings(): array
     ];
 }
 
+function rad_konfig(): array
+{
+    $grund = boerse_setting('rad_grundfarbe', '#888888');
+    if (!preg_match('/^#[0-9a-fA-F]{6}$/', (string)$grund)) {
+        $grund = '#888888';
+    }
+    $arten = json_decode(boerse_setting('rad_gewinnarten', '[]'), true);
+    if (!is_array($arten)) $arten = [];
+    $arten = array_values(array_filter(array_map(function ($a) {
+        return mb_substr(trim((string)$a), 0, 40);
+    }, $arten), function ($a) { return $a !== ''; }));
+    $std = [];
+    for ($i = 0; $i < 37; $i++) {
+        $std[$i] = ['t' => '', 'c' => '', 's' => 0, 'y' => 'niete'];
+    }
+    foreach ([1, 7, 22] as $i) { $std[$i] = ['t' => 'Gewonnen', 'c' => '#1976D2', 's' => 0, 'y' => 'gaesteliste']; }
+    foreach ([9, 30] as $i) { $std[$i] = ['t' => 'Joker', 'c' => '#E53935', 's' => 0, 'y' => 'joker']; }
+    $roh = json_decode(boerse_setting('rad_segmante', '[]'), true);
+    if (!is_array($roh)) $roh = [];
+    $out = [];
+    for ($i = 0; $i < 37; $i++) {
+        $e = is_array($roh[$i] ?? null) ? $roh[$i] : [];
+        $c = (string)($e['c'] ?? '');
+        $out[$i] = [
+            't' => mb_substr(trim((string)($e['t'] ?? '')), 0, 24) !== '' ? mb_substr(trim((string)($e['t'] ?? '')), 0, 24) : $std[$i]['t'],
+            'c' => preg_match('/^#[0-9a-fA-F]{6}$/', $c) ? $c : $std[$i]['c'],
+            's' => isset($e['s']) ? max(0, min(28, (float)$e['s'])) : 0.0,
+            'y' => 'niete',
+        ];
+        $y = (string)($e['y'] ?? '');
+        if (in_array($y, ['gaesteliste', 'joker'], true)) {
+            $out[$i]['y'] = $y;
+        } elseif (preg_match('/^c\d{1,2}$/', $y) && (int)substr($y, 1) < count($arten)) {
+            $out[$i]['y'] = $y;
+        }
+    }
+    return ['grundfarbe' => $grund, 'segmente' => $out, 'gewinnarten' => $arten];
+}
+
 function rad_segment_typ(int $seg): string
 {
-    if ($seg === 1 || $seg === 7 || $seg === 22) {
-        return 'gaesteliste';
+    $k = rad_konfig();
+    $y = (string)($k['segmente'][$seg]['y'] ?? 'niete');
+    if ($y === 'gaesteliste' || $y === 'joker') {
+        return $y;
     }
-    if ($seg === 9 || $seg === 30) {
-        return 'joker';
+    if (preg_match('/^c\d{1,2}$/', $y)) {
+        return 'sonstig';
     }
     return 'niete';
 }
@@ -2638,6 +2679,8 @@ function rad_buche_drehung(int $uid, string $ergebnis, int $segment, string $mod
     $gewinn = null;
     if ($ergebnis === 'gaesteliste') {
         $gewinn = rad_gewinn_buchen($uid, $S);
+    }
+    if ($ergebnis === 'gaesteliste' || $ergebnis === 'sonstig') {
         set_setting('rad_streak_' . $uid, '0');
     }
     db()->prepare('INSERT INTO rad_drehungen (user_id, ergebnis, modus, segment, gewinn_id) VALUES (?, ?, ?, ?, ?)')

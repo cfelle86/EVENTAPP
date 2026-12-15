@@ -45,6 +45,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: gaesteliste.php');
         exit;
     }
+    if ($action === 'rad_gewinne') {
+        $grund = (string)($_POST['grundfarbe'] ?? '#888888');
+        if (!preg_match('/^#[0-9a-fA-F]{6}$/', $grund)) $grund = '#888888';
+        $arten = [];
+        foreach ((array)($_POST['gewinnarten'] ?? []) as $a) {
+            $a = trim((string)$a);
+            if ($a !== '') $arten[] = mb_substr($a, 0, 40);
+        }
+        $neu = trim((string)($_POST['neue_art'] ?? ''));
+        if ($neu !== '') $arten[] = mb_substr($neu, 0, 40);
+        $arten = array_values(array_unique($arten));
+        if (count($arten) > 12) $arten = array_slice($arten, 0, 12);
+        $seg = [];
+        for ($i = 0; $i < 37; $i++) {
+            $t = isset($_POST['seg_t'][$i]) ? trim((string)$_POST['seg_t'][$i]) : '';
+            $c = isset($_POST['seg_c'][$i]) ? (string)$_POST['seg_c'][$i] : '';
+            if (!preg_match('/^#[0-9a-fA-F]{6}$/', $c)) $c = '';
+            if ($c !== '' && strtolower($c) === strtolower($grund)) $c = '';
+            $s = isset($_POST['seg_s'][$i]) ? max(0, min(28, (float)$_POST['seg_s'][$i])) : 0;
+            $y = (string)($_POST['seg_y'][$i] ?? 'niete');
+            if ($y !== 'niete' && $y !== 'gaesteliste' && $y !== 'joker') {
+                $y = (preg_match('/^c\d+$/', $y) && (int)substr($y, 1) < count($arten)) ? $y : 'niete';
+            }
+            $seg[] = ['t' => mb_substr($t, 0, 24), 'c' => $c, 's' => $s, 'y' => $y];
+        }
+        set_setting('rad_grundfarbe', $grund);
+        set_setting('rad_segmante', json_encode($seg, JSON_UNESCAPED_UNICODE));
+        set_setting('rad_gewinnarten', json_encode($arten, JSON_UNESCAPED_UNICODE));
+        if (!empty($_POST['ajax'])) {
+            header('Content-Type: application/json');
+            echo json_encode(['ok' => true]);
+            exit;
+        }
+        set_flash('Gewinn- und Farbverwaltung gespeichert.');
+        header('Location: gaesteliste.php');
+        exit;
+    }
     if ($action === 'reset_zaehler') {
         set_setting('rad_spin_zaehler', '0');
         set_flash('Automatik-Zähler zurückgesetzt.');
@@ -54,6 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $S = rad_settings();
+$K = rad_konfig();
 $stat = rad_statistik();
 $events = db()->query('SELECT id, titel FROM events ORDER BY id DESC LIMIT 20')->fetchAll();
 $letzte = db()->query('SELECT r.*, u.username FROM rad_drehungen r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.id DESC LIMIT 25')->fetchAll();
@@ -61,7 +99,7 @@ include __DIR__ . '/header.php';
 ?>
 <div class="page-head">
     <h1>🎟️ Gästeliste-Glücksrad (Backend)</h1>
-    <p class="muted">Felder: Nr. 10/20/30 blau „Gewonnen", Nr. 5/15/25/35 rot „Joker", Rest grau. 1. Niete = Übungsrunde, 2. Niete = Sperre.</p>
+    <p class="muted">Felder, Farben, Beschriftungen und Gewinnarten stellst du unten in der Gewinn- & Farbverwaltung ein. 1. Niete = Übungsrunde, 2. Niete = Sperre.</p>
 </div>
 
 <div class="card">
@@ -129,6 +167,47 @@ include __DIR__ . '/header.php';
             </select>
         </label>
         <label>Freitritt-QR gültig (Tage): <input name="gueltigkeit_tage" type="number" min="1" value="<?= $S['gueltigkeit_tage'] ?>"></label>
+        <button class="btn" type="submit">Speichern</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3>🎨 Rad Gewinn- & Farbverwaltung</h3>
+    <form method="post">
+        <input type="hidden" name="action" value="rad_gewinne">
+        <label>Grundfarbe für das gesamte Rad: <input type="color" name="grundfarbe" value="<?= h($K['grundfarbe']) ?>"></label>
+        <h4>Weitere Gewinnarten</h4>
+        <?php if (!$K['gewinnarten']): ?>
+        <p class="muted">Noch keine eigenen Gewinnarten definiert.</p>
+        <?php endif; ?>
+        <?php foreach ($K['gewinnarten'] as $ai => $art): ?>
+        <label>Gewinnart <?= $ai + 1 ?> (Segment-Typ c<?= $ai ?>): <input name="gewinnarten[]" value="<?= h($art) ?>" maxlength="40" style="max-width:280px"></label>
+        <?php endforeach; ?>
+        <label>Neue Gewinnart: <input name="neue_art" maxlength="40" placeholder="z. B. Mystery Gewinn" style="max-width:280px"></label>
+        <p class="muted">Art löschen = Feld leeren und speichern. Felder, die diese Art noch zugewiesen haben, fallen auf „Niete“ zurück. „Mystery Gewinn“ &amp; Co. erscheinen danach in den Segment-Dropdowns.</p>
+        <div style="max-height:420px;overflow:auto;border:1px solid #2a3140;border-radius:10px;padding:8px;">
+            <table class="tabelle">
+                <tr><th>#</th><th>Beschriftung</th><th>Gewinnart</th><th>Farbe</th><th>Schriftgröße (0 = Standard)</th></tr>
+                <?php for ($i = 0; $i < 37; $i++): $e = $K['segmente'][$i]; $ys = $e['y'];
+                    if (preg_match('/^c\d+$/', $ys) && (int)substr($ys, 1) >= count($K['gewinnarten'])) $ys = 'niete'; ?>
+                <tr>
+                    <td><?= $i + 1 ?></td>
+                    <td><input name="seg_t[<?= $i ?>]" value="<?= h($e['t']) ?>" maxlength="24" style="width:120px"></td>
+                    <td><select name="seg_y[<?= $i ?>]">
+                        <option value="niete"<?= $ys === 'niete' ? ' selected' : '' ?>>Niete</option>
+                        <option value="gaesteliste"<?= $ys === 'gaesteliste' ? ' selected' : '' ?>>Gästeliste (Gewinn)</option>
+                        <option value="joker"<?= $ys === 'joker' ? ' selected' : '' ?>>Joker (nochmal drehen)</option>
+                        <?php foreach ($K['gewinnarten'] as $ai => $art): ?>
+                        <option value="c<?= $ai ?>"<?= $ys === 'c' . $ai ? ' selected' : '' ?>><?= h($art) ?></option>
+                        <?php endforeach; ?>
+                    </select></td>
+                    <td><input type="color" name="seg_c[<?= $i ?>]" value="<?= h($e['c'] !== '' ? $e['c'] : $K['grundfarbe']) ?>" style="width:44px;padding:0"></td>
+                    <td><input name="seg_s[<?= $i ?>]" type="number" min="0" max="28" step="0.5" value="<?= h((string)$e['s']) ?>" style="width:70px"></td>
+                </tr>
+                <?php endfor; ?>
+            </table>
+        </div>
+        <p class="muted">Farbe = Grundfarbe bedeutet: Segment folgt der Grundfarbe oben. Schriftgröße ist px bei Standard-Radgröße und skaliert mit „Rad-Vergrößerung“.</p>
         <button class="btn" type="submit">Speichern</button>
     </form>
 </div>
@@ -204,6 +283,9 @@ window.RAD_GRAV = <?= (float)$S['grav'] ?>;
 window.RAD_START_W = <?= (float)$S['start_widerstand'] ?>;
 window.RAD_ELAST = <?= (float)$S['elast'] ?>;
 window.RAD_ELAST_FEIN = <?= (float)$S['elast_fein'] ?>;
+window.RAD_GRUNDFARBE = '<?= h($K['grundfarbe']) ?>';
+window.RAD_SEGMENTE = <?= json_encode($K['segmente'], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+window.RAD_GESCHLECHT = 'm';
 (function () {
     function bind(id, liveVar, wertId) {
         var el = document.getElementById(id);
@@ -278,7 +360,7 @@ window.RAD_ELAST_FEIN = <?= (float)$S['elast_fein'] ?>;
             <?php foreach ($letzte as $r): ?>
             <tr>
                 <td><?= h((string)$r['username']) ?></td>
-                <td><?= $r['ergebnis'] === 'gaesteliste' ? '🎟️ Gästeliste' : ($r['ergebnis'] === 'joker' ? '🔴 Joker' : '⬜ Niete') ?></td>
+                <td><?= $r['ergebnis'] === 'gaesteliste' ? '🎟️ Gästeliste' : ($r['ergebnis'] === 'joker' ? '🔴 Joker' : ($r['ergebnis'] === 'sonstig' ? '🎁 Sondergewinn' : '⬜ Niete')) ?></td>
                 <td><?= h($r['modus']) ?></td>
                 <td>#<?= ((int)$r['segment']) + 1 ?></td>
                 <td><?= h(date('d.m. H:i', strtotime((string)$r['erstellt_am']))) ?></td>

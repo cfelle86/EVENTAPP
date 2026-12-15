@@ -47,15 +47,43 @@
         return Math.min(5, Math.max(0.2, s));
     }
 
-    var SEG_DATEN = [];
-    for (var si = 0; si < 37; si++) { SEG_DATEN.push(['', 'g']); }
-    [1, 7, 22].forEach(function (gi) { SEG_DATEN[gi] = ['Gewonnen', 'b']; });
-    [9, 30].forEach(function (ji) { SEG_DATEN[ji] = ['Joker', 'r']; });
-    var SEG_FARBE = {
-        g: { bg: '#888888', fg: '#FFFFFF', hell: '#c9c9c9' },
-        b: { bg: '#1976D2', fg: '#FFFFFF', hell: '#64B5F6' },
-        r: { bg: '#E53935', fg: '#FFFFFF', hell: '#FF8A80' }
-    };
+    function helleFarbe(hex, f) {
+        var n = parseInt(String(hex).slice(1), 16);
+        if (isNaN(n)) return hex;
+        var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+        r = Math.round(r + (255 - r) * f);
+        g = Math.round(g + (255 - g) * f);
+        b = Math.round(b + (255 - b) * f);
+        return 'rgb(' + r + ',' + g + ',' + b + ')';
+    }
+    var SEG_STANDARD = [];
+    for (var si = 0; si < 37; si++) { SEG_STANDARD.push(['', 'g', 0, 'niete']); }
+    [1, 7, 22].forEach(function (gi) { SEG_STANDARD[gi] = ['Gewonnen', 'b', 0, 'gaesteliste']; });
+    [9, 30].forEach(function (ji) { SEG_STANDARD[ji] = ['Joker', 'r', 0, 'joker']; });
+    var SEG_DATEN = (function () {
+        var lst = window.RAD_SEGMENTE;
+        if (!lst || !lst.length) return SEG_STANDARD;
+        var out = [];
+        for (var i = 0; i < 37; i++) {
+            var e = lst[i] || {};
+            var y = (e.y === 'gaesteliste' || e.y === 'joker') ? e.y : (/^c\d+$/.test(e.y || '') ? 'sonstig' : 'niete');
+            var farbe = (e.c && /^#[0-9a-fA-F]{6}$/.test(e.c)) ? e.c
+                : (y === 'gaesteliste' ? 'b' : y === 'joker' ? 'r' : 'g');
+            var s = parseFloat(e.s);
+            out.push([String(e.t || ''), farbe, isNaN(s) ? 0 : Math.max(0, Math.min(28, s)), y]);
+        }
+        return out;
+    })();
+    function segStil(i) {
+        var farbe = SEG_DATEN[i][1];
+        if (farbe === 'b') return { bg: '#1976D2', fg: '#FFFFFF', hell: '#64B5F6' };
+        if (farbe === 'r') return { bg: '#E53935', fg: '#FFFFFF', hell: '#FF8A80' };
+        var bg = farbe === 'g' ? (window.RAD_GRUNDFARBE || '#888888') : farbe;
+        if (!/^#[0-9a-fA-F]{6}$/.test(bg)) bg = '#888888';
+        var n = parseInt(bg.slice(1), 16);
+        var lum = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+        return { bg: bg, fg: lum > 150 ? '#22262f' : '#FFFFFF', hell: helleFarbe(bg, 0.45) };
+    }
 
     function radiusSkalierung() {
         var s = parseFloat(window.RAD_RADIUS);
@@ -106,13 +134,15 @@
     var bandEnd = rInner + 0.8 * (R - rInner);
     function frischeBallGroesse() {
         var skal = radiusSkalierung();
-        var noetig = Math.ceil(R0 * (1 + skal) * 2 + 8);
-        if (cw !== noetig) {
+        var basis = Math.ceil(R0 * (1 + skal) * 2 + 8);
+        var personW = (window.RAD_PERSON !== false) ? Math.ceil(basis * 0.48) : 0;
+        var noetig = basis + personW;
+        if (cw !== noetig || chh !== basis) {
             var ocx = cx, ocy = cy;
-            canvas.width = noetig; canvas.height = noetig;
-            radCanvas.width = noetig; radCanvas.height = noetig;
-            cw = noetig; chh = noetig;
-            cx = cw / 2; cy = chh / 2;
+            canvas.width = noetig; canvas.height = basis;
+            radCanvas.width = noetig; radCanvas.height = basis;
+            cw = noetig; chh = basis;
+            cx = basis / 2; cy = basis / 2;
             if (isFinite(bx) && isFinite(by)) { bx += cx - ocx; by += cy - ocy; }
             radGebautSkal = null;
         }
@@ -167,6 +197,7 @@
     var peakPullSpeed = 0, totalPullDist = 0;
     var preset = null;
     var laeuft = false;
+    var grabIdx = -1, grabFreigabe = false, grabLosZeit = 0, grabVonWinkel = -0.26;
     var darf = !!window.RAD_DARF;
     var letzteTs = 0;
 
@@ -305,21 +336,25 @@
             rctx.arc(0, 0, bandEnd, a0, a1);
             rctx.arc(0, 0, rInner, a1, a0, true);
             rctx.closePath();
-            rctx.fillStyle = SEG_FARBE[SEG_DATEN[i][1]].bg;
+            rctx.fillStyle = segStil(i).bg;
             rctx.fill();
             rctx.beginPath();
             rctx.moveTo(rInner * Math.cos(a0), rInner * Math.sin(a0));
             rctx.lineTo(bandEnd * Math.cos(a0), bandEnd * Math.sin(a0));
             rctx.stroke();
         }
-        rctx.font = labelFont;
+        var labelPx = Math.max(9, Math.round(R * 0.048)) + 4;
         rctx.textAlign = 'center';
         rctx.textBaseline = 'middle';
         for (var j = 0; j < SEG_COUNT; j++) {
+            var txtJ = SEG_DATEN[j][0];
+            if (!txtJ) continue;
+            var szJ = SEG_DATEN[j][2];
+            rctx.font = '700 ' + (szJ > 0 ? Math.max(7, Math.round(szJ * R / 252)) : labelPx) + 'px sans-serif';
             rctx.save();
             rctx.rotate(j * SECTOR + SECTOR / 2);
-            rctx.fillStyle = SEG_FARBE[SEG_DATEN[j][1]].fg;
-            rctx.fillText(SEG_DATEN[j][0], (rInner + bandEnd) / 2, 0);
+            rctx.fillStyle = segStil(j).fg;
+            rctx.fillText(txtJ, (rInner + bandEnd) / 2, 0);
             rctx.restore();
         }
         if (kranzAn) {
@@ -374,6 +409,126 @@
     }
     baueRad();
 
+    function grabWinkel() {
+        if (grabIdx < 0) return -0.26;
+        var w = ((grabIdx * SECTOR + wheelAngle) % twoPi + twoPi) % twoPi;
+        if (w > Math.PI) w -= twoPi;
+        return w;
+    }
+    function zeichnePerson() {
+        if (window.RAD_PERSON === false) return;
+        var g = window.RAD_GESCHLECHT === 'w' ? 'w' : (window.RAD_GESCHLECHT === 'd' ? 'd' : 'm');
+        var handW = -0.26;
+        if (isDragging && grabIdx >= 0 && !grabFreigabe) {
+            handW = grabWinkel();
+            if (handW > 1.05) {
+                grabFreigabe = true;
+                grabLosZeit = performance.now();
+                grabVonWinkel = 1.05;
+            }
+        } else if (grabFreigabe) {
+            var tf = Math.min(1, (performance.now() - grabLosZeit) / 450);
+            tf = tf * (2 - tf);
+            handW = grabVonWinkel + (-0.26 - grabVonWinkel) * tf;
+            if (tf >= 1) { grabFreigabe = false; grabIdx = -1; }
+        }
+        var hx = cx + Math.cos(handW) * R * 0.985;
+        var hy = cy + Math.sin(handW) * R * 0.985;
+        var px0 = cx + R * 1.42;
+        var headR = R * 0.115;
+        var hcx = px0 - R * 0.02, hcy = cy;
+        var sx = cx + R * 1.16, sy = cy + R * 0.14;
+        var haut = g === 'w' ? '#eebd96' : (g === 'd' ? '#d9a97f' : '#e7b48c');
+        var hautDunkel = g === 'w' ? '#d6a37c' : (g === 'd' ? '#c2956d' : '#cf9d74');
+        var shirt = g === 'w' ? '#a83d74' : (g === 'd' ? '#7a5aa8' : '#3d6aa8');
+        var shirtDunkel = g === 'w' ? '#8c315f' : (g === 'd' ? '#63488c' : '#315687');
+        var haar = g === 'w' ? '#5a3a22' : (g === 'd' ? '#2f2a33' : '#3a2e26');
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,.5)';
+        ctx.shadowBlur = 12;
+        var schulterY = hcy + headR * 1.9;
+        var grT = ctx.createLinearGradient(px0 - R * 0.4, 0, px0 + R * 0.4, 0);
+        grT.addColorStop(0, shirt);
+        grT.addColorStop(1, shirtDunkel);
+        ctx.beginPath();
+        ctx.moveTo(px0 - R * 0.30, schulterY);
+        ctx.quadraticCurveTo(px0 - R * 0.40, schulterY + R * 0.1, px0 - R * 0.38, schulterY + R * 0.35);
+        ctx.lineTo(px0 - R * 0.40, chh);
+        ctx.lineTo(px0 + R * 0.40, chh);
+        ctx.lineTo(px0 + R * 0.38, schulterY + R * 0.35);
+        ctx.quadraticCurveTo(px0 + R * 0.40, schulterY + R * 0.1, px0 + R * 0.30, schulterY);
+        ctx.quadraticCurveTo(px0, schulterY - R * 0.12, px0 - R * 0.30, schulterY);
+        ctx.closePath();
+        ctx.fillStyle = grT;
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        ctx.fillStyle = hautDunkel;
+        ctx.fillRect(hcx - R * 0.045, hcy + headR * 0.55, R * 0.09, schulterY - hcy - headR * 0.4);
+        var grK = ctx.createRadialGradient(hcx - headR * 0.35, hcy - headR * 0.4, headR * 0.15, hcx, hcy, headR * 1.05);
+        grK.addColorStop(0, '#f3cba6');
+        grK.addColorStop(1, haut);
+        ctx.beginPath();
+        ctx.arc(hcx, hcy, headR, 0, twoPi);
+        ctx.fillStyle = grK;
+        ctx.fill();
+        ctx.fillStyle = haar;
+        ctx.beginPath();
+        if (g === 'w') {
+            ctx.arc(hcx, hcy - headR * 0.12, headR * 1.06, Math.PI * 0.86, Math.PI * 2.14);
+            ctx.lineTo(hcx + headR * 0.95, hcy + headR * 2.1);
+            ctx.lineTo(hcx - headR * 0.95, hcy + headR * 2.1);
+            ctx.closePath();
+        } else {
+            ctx.arc(hcx, hcy - headR * 0.1, headR * 1.04, Math.PI * 0.92, Math.PI * 2.08);
+            ctx.closePath();
+        }
+        ctx.fill();
+        ctx.fillStyle = '#2a2320';
+        ctx.beginPath(); ctx.arc(hcx - headR * 0.42, hcy - headR * 0.05, headR * 0.075, 0, twoPi); ctx.fill();
+        ctx.beginPath(); ctx.arc(hcx + headR * 0.10, hcy - headR * 0.05, headR * 0.07, 0, twoPi); ctx.fill();
+        ctx.strokeStyle = '#8a5f46';
+        ctx.lineWidth = Math.max(1.5, headR * 0.09);
+        ctx.beginPath(); ctx.arc(hcx - headR * 0.18, hcy + headR * 0.30, headR * 0.30, 0.25, Math.PI - 0.25); ctx.stroke();
+        var L1 = R * 0.62, L2 = R * 0.58;
+        var ddx = hx - sx, ddy = hy - sy;
+        var dist0 = Math.hypot(ddx, ddy) || 0.0001;
+        var maxD = (L1 + L2) * 0.999;
+        if (dist0 > maxD) {
+            hx = sx + ddx * maxD / dist0;
+            hy = sy + ddy * maxD / dist0;
+            ddx = hx - sx; ddy = hy - sy;
+            dist0 = maxD;
+        }
+        var aI = (L1 * L1 - L2 * L2 + dist0 * dist0) / (2 * dist0);
+        var hI = Math.sqrt(Math.max(0, L1 * L1 - aI * aI));
+        var mxI = sx + ddx / dist0 * aI, myI = sy + ddy / dist0 * aI;
+        var ex = mxI + ddy / dist0 * hI, ey = myI - ddx / dist0 * hI;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = shirtDunkel;
+        ctx.lineWidth = R * 0.085;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+        ctx.strokeStyle = haut;
+        ctx.lineWidth = R * 0.062;
+        ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(hx, hy); ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(hx, hy, R * 0.052, 0, twoPi);
+        ctx.fillStyle = haut;
+        ctx.fill();
+        ctx.lineWidth = Math.max(1.5, R * 0.012);
+        ctx.strokeStyle = hautDunkel;
+        ctx.stroke();
+        if (grabIdx >= 0 && !grabFreigabe && isDragging) {
+            ctx.lineWidth = Math.max(1.2, R * 0.010);
+            for (var fg2 = 0; fg2 < 3; fg2++) {
+                var fw = handW - 0.18 + fg2 * 0.18;
+                ctx.beginPath();
+                ctx.moveTo(hx + Math.cos(fw) * R * 0.030, hy + Math.sin(fw) * R * 0.030);
+                ctx.lineTo(hx + Math.cos(fw) * R * 0.062, hy + Math.sin(fw) * R * 0.062);
+                ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
     function zeichne() {
         frischeBallGroesse();
         if (radGebautSkal !== radSignature()) baueRad();
@@ -390,7 +545,7 @@
             var still = !laeuft && !isDragging && Math.abs(wheelVel) < 0.001;
             var leuchtet = still ? (Math.floor(performance.now() / 600) % 2 === 0) : true;
             if (leuchtet) {
-                var fG = SEG_FARBE[SEG_DATEN[segG][1]];
+                var fG = segStil(segG);
                 ctx.save();
                 ctx.translate(cx, cy);
                 ctx.rotate(wheelAngle);
@@ -404,7 +559,8 @@
                 ctx.globalAlpha = 1;
                 ctx.rotate(segG * SECTOR + SECTOR / 2);
                 ctx.fillStyle = fG.fg;
-                ctx.font = labelFont;
+                var szG = SEG_DATEN[segG][2];
+                ctx.font = '700 ' + (szG > 0 ? Math.max(7, Math.round(szG * R / 252)) : Math.max(9, Math.round(R * 0.048)) + 4) + 'px sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 var lt = SEG_DATEN[segG][0];
@@ -441,6 +597,7 @@
         ctx.arc(bx - ballRadius * 0.3, by - ballRadius * 0.35, ballRadius * 0.25, 0, twoPi);
         ctx.fillStyle = 'rgba(255,255,255,.85)';
         ctx.fill();
+        zeichnePerson();
     }
 
     function spannungZeigen() {
@@ -457,6 +614,15 @@
     canvas.addEventListener('pointerdown', function (e) {
         if (!darf || laeuft) return;
         isDragging = true;
+        grabIdx = -1; grabFreigabe = false;
+        if (window.RAD_PERSON !== false) {
+            var zielW = -0.26, besteD = 1e9;
+            for (var gi = 0; gi < SEG_COUNT; gi++) {
+                var wa4 = ((gi * SECTOR + wheelAngle) % twoPi + twoPi) % twoPi;
+                var dW = Math.abs(Math.atan2(Math.sin(wa4 - zielW), Math.cos(wa4 - zielW)));
+                if (dW < besteD) { besteD = dW; grabIdx = gi; }
+            }
+        }
         audio();
         startY = e.clientY;
         lastY = e.clientY;
@@ -492,6 +658,12 @@
     canvas.addEventListener('pointerup', function (e) {
         if (!isDragging) return;
         isDragging = false;
+        if (grabIdx >= 0 && !grabFreigabe) {
+            grabFreigabe = true;
+            grabLosZeit = performance.now();
+            grabVonWinkel = grabWinkel();
+            if (grabVonWinkel > 1.05) grabVonWinkel = 1.05;
+        }
         var box = $('rad-spannung');
         if (box) box.hidden = true;
         var now = performance.now();
@@ -638,6 +810,7 @@
             if (Math.abs(wheelVel) <= lin) wheelVel = 0;
             else wheelVel -= (wheelVel > 0 ? lin : -lin);
         }
+        if (wheelVel < 0) wheelVel = 0;
         wheelAngle = (wheelAngle + wheelVel * dt) % twoPi;
         if (!isSettled) {
             var pegList = pegs();
@@ -685,6 +858,10 @@
             box.className = 'rad-ergebnis joker';
             box.textContent = r.message;
             darf = true;
+        } else if (r.ergebnis === 'sonstig') {
+            box.className = 'rad-ergebnis gewonnen';
+            box.textContent = r.message;
+            darf = true;
         } else if ((r.streak || 0) === 1) {
             box.className = 'rad-ergebnis uebung';
             box.textContent = r.message;
@@ -702,10 +879,12 @@
         var box = $('rad-ergebnis');
         if (!box) return;
         box.hidden = false;
-        if (seg === 1 || seg === 7 || seg === 22) {
+        var typT = SEG_DATEN[seg] ? SEG_DATEN[seg][3] : 'niete';
+        var txtT = SEG_DATEN[seg] ? SEG_DATEN[seg][0] : '';
+        if (typT === 'gaesteliste' || typT === 'sonstig') {
             box.className = 'rad-ergebnis gewonnen';
-            box.textContent = 'TEST: Gewinn! (Feld ' + (seg + 1) + ' – im Test wird nichts gebucht)';
-        } else if (seg === 9 || seg === 30) {
+            box.textContent = 'TEST: Gewinn' + (txtT ? ' – ' + txtT : '') + '! (Feld ' + (seg + 1) + ' – im Test wird nichts gebucht)';
+        } else if (typT === 'joker') {
             box.className = 'rad-ergebnis joker';
             box.textContent = 'TEST: Joker – nochmal drehen (Feld ' + (seg + 1) + ')';
         } else {

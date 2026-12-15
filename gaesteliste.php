@@ -16,6 +16,7 @@ $base = '';
 $activePage = 'gaesteliste';
 $u = current_user();
 $S = rad_settings();
+$K = rad_konfig();
 include __DIR__ . '/header.php';
 $darf = false;
 $grund = '';
@@ -133,6 +134,9 @@ window.RAD_GRAV = <?= (float)$S['grav'] ?>;
 window.RAD_START_W = <?= (float)$S['start_widerstand'] ?>;
 window.RAD_ELAST = <?= (float)$S['elast'] ?>;
 window.RAD_ELAST_FEIN = <?= (float)$S['elast_fein'] ?>;
+window.RAD_GRUNDFARBE = '<?= h($K['grundfarbe']) ?>';
+window.RAD_SEGMENTE = <?= json_encode($K['segmente'], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+window.RAD_GESCHLECHT = '<?= $u ? h(strtolower((string)$u['geschlecht'])) : 'm' ?>';
 window.RAD_SPERR_BIS = <?= $sperre ? "'" . h((string)$sperre) . "'" : 'null' ?>;
 window.addEventListener('error', function (e) {
     var h = document.getElementById('rad-ladehinweis');

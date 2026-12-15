@@ -71,6 +71,14 @@ if ($action === 'drehen') {
         $msg = 'GLÜCK GEHABT! Du hast einen Platz auf der Gästeliste gewonnen – dein Freitritt-QR wartet auf der Seite!';
     } elseif ($ergebnis === 'joker') {
         $msg = 'JOKER! Du darfst nochmal drehen – viel Glück!';
+    } elseif ($ergebnis === 'sonstig') {
+        $k = rad_konfig();
+        $label = trim((string)($k['segmente'][$segment]['t'] ?? ''));
+        if ($label === '' && preg_match('/^c\d+$/', (string)($k['segmente'][$segment]['y'] ?? ''))) {
+            $ai = (int)substr((string)$k['segmente'][$segment]['y'], 1);
+            $label = $k['gewinnarten'][$ai] ?? 'Sondergewinn';
+        }
+        $msg = '🎉 GEWONNEN: ' . ($label !== '' ? $label : 'Sondergewinn') . '! Wird vor Ort eingelöst.';
     } elseif ((int)$res['streak'] === 1) {
         $msg = 'Niete. Aber keine Sorge – das erste Mal war zum Üben: Du darfst nochmal drehen!';
     } else {
