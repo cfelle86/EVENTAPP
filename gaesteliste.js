@@ -90,8 +90,8 @@
     function muldenHalt() {
         var s = parseFloat(window.RAD_HALT);
         if (window.RAD_TEST && window.RAD_HALT_LIVE) s = parseFloat(window.RAD_HALT_LIVE);
-        if (isNaN(s) || s < 0) s = 50;
-        return Math.min(100, Math.max(0, s));
+        if (isNaN(s)) s = 0;
+        return Math.min(100, Math.max(-100, s));
     }
     function kranzGroesse() {
         var s = parseFloat(window.RAD_KRANZ);
@@ -138,7 +138,7 @@
         var wandR = Infinity;
         if (kranzAn) wandR = rPeg - prAktiv;
         if (spitzeRand > 1) wandR = Math.min(wandR, R - pegRadius - spitzeRand);
-        trackR = isFinite(wandR) ? (wandR - ballRadius - 2) : (R - ballRadius - 2);
+        trackR = isFinite(wandR) ? (wandR - ballRadius) : (R - ballRadius);
         rInner = Math.min(Math.max(innerKreis() * R, 0.05 * R), trackR - ballRadius - 0.02 * R);
         bandEnd = rInner + 0.8 * (R - rInner);
         var kanal = Math.max(10, trackR - rInner - ballRadius);
@@ -652,9 +652,10 @@
         } else {
             var aw = wheelAngle + (pocketOffset || 0);
             var haltS = muldenHalt();
-            var haltFast = 0.45 - (haltS / 100);
-            var haltMin = 0.45 - (0.45 - haltFast) * Math.min(1, Math.abs(wheelVel) / 4);
-            if (Math.sin(aw) < haltMin) {
+            var haltFast = -0.05 - (haltS / 100) * 0.95;
+            var haltSlow = 0.45 - (haltS / 100) * 0.45;
+            var haltMin = haltSlow - (haltSlow - haltFast) * Math.min(1, Math.abs(wheelVel) / 4);
+            if (Math.abs(wheelVel) > 0.01 && Math.sin(aw) < haltMin) {
                 isSettled = false;
                 pocketOffset = null;
                 vx = -Math.sin(aw) * wheelVel * trackR;

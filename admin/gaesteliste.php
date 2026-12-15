@@ -12,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         set_setting('rad_widerstand', (string)max(0.2, min(3.0, (float)($_POST['widerstand'] ?? 1))));
         set_setting('rad_laufzeit', (string)max(0.5, min(3.0, (float)($_POST['laufzeit'] ?? 1))));
         set_setting('rad_empfindlichkeit', (string)max(0, min(2, (float)($_POST['empfindlichkeit'] ?? 1))));
-        set_setting('rad_halt', (string)max(0, min(100, (float)($_POST['halt'] ?? 50))));
+        set_setting('rad_halt', (string)max(-100, min(100, (float)($_POST['halt'] ?? 0))));
         set_setting('rad_ball_groesse', (string)max(1, min(2, (float)($_POST['ball_groesse'] ?? 1.8))));
         set_setting('rad_grav', (string)max(1, min(20, (float)($_POST['grav'] ?? 4.2))));
         set_setting('rad_start_widerstand', (string)max(0.2, min(5, (float)($_POST['start_widerstand'] ?? 1))));
@@ -36,6 +36,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         set_setting('rad_joker_max', (string)max(1, (int)($_POST['joker_max'] ?? 3)));
         set_setting('rad_event_id', (string)max(0, (int)($_POST['event_id'] ?? 0)));
         set_setting('rad_gueltigkeit_tage', (string)max(1, (int)($_POST['gueltigkeit_tage'] ?? 30)));
+        if (!empty($_POST['ajax'])) {
+            header('Content-Type: application/json');
+            echo json_encode(['ok' => true]);
+            exit;
+        }
         set_flash('Glücksrad-Einstellungen gespeichert.');
         header('Location: gaesteliste.php');
         exit;
@@ -76,13 +81,13 @@ include __DIR__ . '/header.php';
 
 <div class="card">
     <h3>⚙️ Einstellungen</h3>
-    <form method="post" class="grid-form">
+    <form method="post" class="grid-form" id="rad-einstellungen">
         <input type="hidden" name="action" value="save">
         <label class="check"><input type="checkbox" name="aktiv"<?= $S['aktiv'] ? ' checked' : '' ?>> Glücksrad aktiv (Kachel sichtbar)</label>
         <label>Kugellager-Widerstand (0,2–3,0 – höher = Rad steht schneller still): <input name="widerstand" type="number" step="0.05" min="0.2" max="3" value="<?= $S['widerstand'] ?>"></label>
         <label>Standard Laufzeit-Faktor (0,5–3,0): <input name="laufzeit" type="number" step="0.1" min="0.5" max="3" value="<?= $S['laufzeit'] ?>"></label>
         <label>Standard Zug-Intensität (0–2): <input name="empfindlichkeit" type="number" step="0.1" min="0" max="2" value="<?= $S['empfindlichkeit'] ?>"></label>
-        <label>Mulden-Halt (0 = Kugel fällt früh … 50 = Standard … 100 = trägt weit hoch): <input name="halt" type="number" step="5" min="0" max="100" value="<?= $S['halt'] ?>"></label>
+        <label>Mulden-Halt (−100 = fällt sofort aus … 0 = Standard … +100 = trägt über 12 Uhr): <input name="halt" type="number" step="5" min="-100" max="100" value="<?= $S['halt'] ?>"></label>
         <label>Ballgröße (1–2 Bogenlängen, 1,8 = Standard): <input name="ball_groesse" type="number" step="0.1" min="1" max="2" value="<?= $S['ball_groesse'] ?>"></label>
         <label>Schwerkraft (1,0 = leicht … 4,2 = normal … 20,0 = sehr stark): <input name="grav" type="number" step="0.1" min="1" max="20" value="<?= $S['grav'] ?>"></label>
         <label>Anfangs-Widerstand (0,2 = explosiv … 5,0 = zahm): <input name="start_widerstand" type="number" step="0.05" min="0.2" max="5" value="<?= $S['start_widerstand'] ?>"></label>
@@ -139,45 +144,46 @@ include __DIR__ . '/header.php';
         </div>
     </div>
     <style>
-    .rad-regler { display:flex; flex-wrap:wrap; gap:14px 24px; align-items:flex-end; }
-    .rad-regler .regler { display:flex; flex-direction:column; gap:4px; min-width:160px; flex:1 1 160px; }
+    .rad-regler { display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(6,auto); grid-auto-flow:column; gap:14px 24px; align-items:end; }
+    .rad-regler .regler { display:flex; flex-direction:column; gap:4px; min-width:0; }
     .rad-regler .regler label { font-size:12px; margin:0; color:#9aa3b2; }
     .rad-regler .regler input[type=range] { width:100%; }
     </style>
     <div class="rad-regler">
-        <div class="regler"><label>&nbsp;</label><button class="btn small ghost" id="rad-sound-btn" type="button">🔊 Sound an</button></div>
-        <div class="regler"><label>Kugellager-Widerstand: <strong id="rad-widerstand-wert"><?= $S['widerstand'] ?></strong></label>
-        <input type="range" id="rad-widerstand" min="0.2" max="3" step="0.05" value="<?= $S['widerstand'] ?>"></div>
-        <div class="regler"><label>Auslauf-Widerstand: <strong id="rad-auslauf-wert"><?= $S['auslauf_widerstand'] ?></strong></label>
-        <input type="range" id="rad-auslauf" min="0.05" max="3" step="0.01" value="<?= $S['auslauf_widerstand'] ?>"></div>
         <div class="regler"><label>Rad-Vergrößerung (%): <strong id="rad-radius-wert"><?= $S['radius'] ?></strong></label>
         <input type="range" id="rad-radius" min="0" max="20" step="1" value="<?= $S['radius'] ?>"></div>
         <div class="regler"><label>Innerer Kreis (%): <strong id="rad-inner-wert"><?= $S['inner_kreis'] ?></strong></label>
         <input type="range" id="rad-inner" min="10" max="40" step="1" value="<?= $S['inner_kreis'] ?>"></div>
-        <div class="regler"><label>Innen-Spitzen (%): <strong id="rad-innsp-wert"><?= $S['innen_spitze'] ?></strong></label>
-        <input type="range" id="rad-innsp" min="0" max="10" step="0.5" value="<?= $S['innen_spitze'] ?>"></div>
-        <div class="regler"><label>Innen-Speichen (%): <strong id="rad-innspk-wert"><?= $S['innen_speiche'] ?></strong></label>
-        <input type="range" id="rad-innspk" min="0" max="10" step="0.5" value="<?= $S['innen_speiche'] ?>"></div>
         <div class="regler"><label>Steg-Kranz (%): <strong id="rad-kranz-wert"><?= $S['kranz'] ?></strong></label>
         <input type="range" id="rad-kranz" min="0" max="100" step="5" value="<?= $S['kranz'] ?>"></div>
         <div class="regler"><label>Rand-Spitzen (%): <strong id="rad-rasp-wert"><?= $S['rand_spitze'] ?></strong></label>
         <input type="range" id="rad-rasp" min="0" max="10" step="0.5" value="<?= $S['rand_spitze'] ?>"></div>
+        <div class="regler"><label>Innen-Spitzen (%): <strong id="rad-innsp-wert"><?= $S['innen_spitze'] ?></strong></label>
+        <input type="range" id="rad-innsp" min="0" max="10" step="0.5" value="<?= $S['innen_spitze'] ?>"></div>
+        <div class="regler"><label>Innen-Speichen (%): <strong id="rad-innspk-wert"><?= $S['innen_speiche'] ?></strong></label>
+        <input type="range" id="rad-innspk" min="0" max="10" step="0.5" value="<?= $S['innen_speiche'] ?>"></div>
+        <div class="regler"><label>Zug-Intensität: <strong id="rad-sens-wert"><?= $S['empfindlichkeit'] ?></strong>×</label>
+        <input type="range" id="rad-sens" min="0" max="2" step="0.1" value="<?= $S['empfindlichkeit'] ?>"></div>
         <div class="regler"><label>Anfangs-Widerstand: <strong id="rad-startw-wert"><?= $S['start_widerstand'] ?></strong></label>
         <input type="range" id="rad-startw" min="0.2" max="5" step="0.05" value="<?= $S['start_widerstand'] ?>"></div>
-        <div class="regler"><label>Schwerkraft: <strong id="rad-grav-wert"><?= $S['grav'] ?></strong></label>
-        <input type="range" id="rad-grav" min="1" max="20" step="0.1" value="<?= $S['grav'] ?>"></div>
-        <div class="regler"><label>Ballgröße: <strong id="rad-ball-wert"><?= $S['ball_groesse'] ?></strong></label>
+        <div class="regler"><label>Laufzeit: <strong id="rad-laufzeit-wert"><?= $S['laufzeit'] ?></strong>×</label>
+        <input type="range" id="rad-laufzeit" min="0.5" max="3" step="0.1" value="<?= $S['laufzeit'] ?>"></div>
+        <div class="regler"><label>Kugellager-Widerstand: <strong id="rad-widerstand-wert"><?= $S['widerstand'] ?></strong></label>
+        <input type="range" id="rad-widerstand" min="0.2" max="3" step="0.05" value="<?= $S['widerstand'] ?>"></div>
+        <div class="regler"><label>Auslauf-Widerstand: <strong id="rad-auslauf-wert"><?= $S['auslauf_widerstand'] ?></strong></label>
+        <input type="range" id="rad-auslauf" min="0.05" max="3" step="0.01" value="<?= $S['auslauf_widerstand'] ?>"></div>
+        <div class="regler"><label>Mulden-Halt (−100 … +100): <strong id="rad-halt-wert"><?= $S['halt'] ?></strong></label>
+        <input type="range" id="rad-halt" min="-100" max="100" step="5" value="<?= $S['halt'] ?>"></div>
+        <div class="regler"><label>Ballgröße (Bogenlängen): <strong id="rad-ball-wert"><?= $S['ball_groesse'] ?></strong></label>
         <input type="range" id="rad-ball" min="1" max="2" step="0.1" value="<?= $S['ball_groesse'] ?>"></div>
         <div class="regler"><label>Elastizität grob: <strong id="rad-elast-wert"><?= $S['elast'] ?></strong></label>
         <input type="range" id="rad-elast" min="0.2" max="2" step="0.05" value="<?= $S['elast'] ?>"></div>
         <div class="regler"><label>Elastizität fein: <strong id="rad-elastfein-wert"><?= $S['elast_fein'] ?></strong></label>
         <input type="range" id="rad-elastfein" min="-0.1" max="0.1" step="0.01" value="<?= $S['elast_fein'] ?>"></div>
-        <div class="regler"><label>Laufzeit: <strong id="rad-laufzeit-wert"><?= $S['laufzeit'] ?></strong>×</label>
-        <input type="range" id="rad-laufzeit" min="0.5" max="3" step="0.1" value="<?= $S['laufzeit'] ?>"></div>
-        <div class="regler"><label>Zug-Intensität: <strong id="rad-sens-wert"><?= $S['empfindlichkeit'] ?></strong>×</label>
-        <input type="range" id="rad-sens" min="0" max="2" step="0.1" value="<?= $S['empfindlichkeit'] ?>"></div>
-        <div class="regler"><label>Mulden-Halt (%): <strong id="rad-halt-wert"><?= $S['halt'] ?></strong></label>
-        <input type="range" id="rad-halt" min="0" max="100" step="5" value="<?= $S['halt'] ?>"></div>
+        <div class="regler"><label>Schwerkraft: <strong id="rad-grav-wert"><?= $S['grav'] ?></strong></label>
+        <input type="range" id="rad-grav" min="1" max="20" step="0.1" value="<?= $S['grav'] ?>"></div>
+        <div class="regler"><label>&nbsp;</label><button class="btn small ghost" id="rad-sound-btn" type="button">🔊 Sound an</button></div>
+        <div class="regler"><label>&nbsp;</label><button class="btn small" id="rad-save-btn" type="button">💾 Werte speichern</button> <span id="rad-save-status" class="muted"></span></div>
     </div>
     <div class="rad-ergebnis" id="rad-ergebnis" hidden></div>
 </div>
@@ -222,6 +228,42 @@ window.RAD_ELAST_FEIN = <?= (float)$S['elast_fein'] ?>;
     bind('rad-ball', 'RAD_BALL_LIVE', 'rad-ball-wert');
     bind('rad-elast', 'RAD_ELAST_LIVE', 'rad-elast-wert');
     bind('rad-elastfein', 'RAD_ELAST_FEIN_LIVE', 'rad-elastfein-wert');
+    var saveBtn = document.getElementById('rad-save-btn');
+    if (saveBtn) {
+        saveBtn.addEventListener('click', function () {
+            var form = document.getElementById('rad-einstellungen');
+            var fd = new FormData(form);
+            fd.append('action', 'save');
+            fd.append('ajax', '1');
+            var map = {
+                'rad-widerstand': 'widerstand', 'rad-auslauf': 'auslauf_widerstand',
+                'rad-startw': 'start_widerstand', 'rad-grav': 'grav',
+                'rad-ball': 'ball_groesse', 'rad-elast': 'elast',
+                'rad-elastfein': 'elast_fein', 'rad-laufzeit': 'laufzeit',
+                'rad-sens': 'empfindlichkeit', 'rad-radius': 'radius',
+                'rad-inner': 'inner_kreis', 'rad-innsp': 'innen_spitze',
+                'rad-innspk': 'innen_speiche', 'rad-kranz': 'kranz',
+                'rad-rasp': 'rand_spitze', 'rad-halt': 'halt'
+            };
+            for (var id in map) {
+                var el = document.getElementById(id);
+                if (el) fd.set(map[id], el.value);
+            }
+            fetch('gaesteliste.php', { method: 'POST', body: fd })
+                .then(function (r) { return r.ok; })
+                .then(function (ok) {
+                    var s = document.getElementById('rad-save-status');
+                    if (s) {
+                        s.textContent = ok ? '✅ Gespeichert' : '❌ Fehler beim Speichern';
+                        setTimeout(function () { s.textContent = ''; }, 4000);
+                    }
+                })
+                .catch(function () {
+                    var s = document.getElementById('rad-save-status');
+                    if (s) s.textContent = '❌ Fehler beim Speichern';
+                });
+        });
+    }
 })();
 </script>
 <script src="../gaesteliste.js?v=<?= filemtime(__DIR__ . '/../gaesteliste.js') ?>"></script>
