@@ -493,6 +493,8 @@ function boerse_kaufen(int $userId, int $drinkId): array
     $S = boerse_settings();
     $neuerKurs = round(max((float)$d['min_preis'], min((float)$d['basispreis'] * $S['max_faktor'], $kurs * (1 + $S['boost']))), 2);
     db()->prepare('UPDATE boerse_drinks SET kurs = ? WHERE id = ?')->execute([$neuerKurs, $drinkId]);
+    db()->prepare('INSERT INTO boerse_kurse (drink_id, kurs, ereignis, created_at) VALUES (?, ?, ?, ?)')
+        ->execute([$drinkId, $neuerKurs, 'KAUF', date('Y-m-d H:i:s')]);
 
     return ['ok' => true, 'kurs' => $kurs, 'neuer_kurs' => $neuerKurs, 'guthaben' => $neu];
 }
@@ -512,6 +514,38 @@ function boerse_ereignis(int $drinkId, string $art): bool
     db()->prepare('INSERT INTO boerse_kurse (drink_id, kurs, ereignis, created_at) VALUES (?, ?, ?, ?)')
         ->execute([$drinkId, $kurs, strtoupper($art), date('Y-m-d H:i:s')]);
     return true;
+}
+
+function boerse_beamer_design(): array
+{
+    $hex = function (string $key, string $default): string {
+        $v = (string)boerse_setting($key, $default);
+        return preg_match('/^#[0-9a-fA-F]{6}$/', $v) ? $v : $default;
+    };
+    $zahl = function (string $key, float $min, float $max, float $default): float {
+        $v = (float)boerse_setting($key, (string)$default);
+        return max($min, min($max, $v));
+    };
+    $label = (string)boerse_setting('boerse_beamer_label', 'auto');
+    if (!in_array($label, ['auto', '1', '5', '15'], true)) {
+        $label = 'auto';
+    }
+    return [
+        'chart_typ' => boerse_setting('boerse_beamer_chart_typ', 'linie') === 'kerzen' ? 'kerzen' : 'linie',
+        'kerzen' => (int)$zahl('boerse_beamer_kerzen', 8, 40, 15),
+        'badge' => boerse_setting('boerse_beamer_badge', '1') === '1',
+        'textfarbe' => $hex('boerse_beamer_textfarbe', '#FFFFFF'),
+        'achsenfarbe' => $hex('boerse_beamer_achsenfarbe', '#9aa3b2'),
+        'flash_sek' => (int)$zahl('boerse_beamer_flash', 0, 30, 5),
+        'abstrahl_px' => (int)$zahl('boerse_beamer_abstrahl', 0, 200, 60),
+        'label_min' => $label,
+        'px_x' => (int)$zahl('boerse_beamer_px_x', 8, 40, 14),
+        'px_y' => (int)$zahl('boerse_beamer_px_y', 8, 40, 14),
+        'px_badge' => (int)$zahl('boerse_beamer_px_badge', 10, 48, 20),
+        'px_titel' => (int)$zahl('boerse_beamer_px_titel', 12, 64, 28),
+        'px_preis' => (int)$zahl('boerse_beamer_px_preis', 12, 56, 22),
+        'px_delta' => (int)$zahl('boerse_beamer_px_delta', 10, 48, 18),
+    ];
 }
 
 function boerse_history(int $drinkId, int $limit = 30): array

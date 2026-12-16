@@ -40,6 +40,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         set_setting('boerse_crash_chance', (string)max(1, min(100, (int)($_POST['crash_chance'] ?? 12))));
         set_setting('boerse_max_faktor', (string)max(1.2, min(10, (float)($_POST['max_faktor'] ?? 2.5))));
         set_flash('Börsen-Einstellungen gespeichert.');
+    } elseif ($action === 'save_beamer') {
+        set_setting('boerse_beamer_chart_typ', ($_POST['chart_typ'] ?? 'linie') === 'kerzen' ? 'kerzen' : 'linie');
+        set_setting('boerse_beamer_kerzen', (string)max(8, min(40, (int)($_POST['kerzen'] ?? 15))));
+        set_setting('boerse_beamer_badge', isset($_POST['badge']) ? '1' : '0');
+        foreach (['boerse_beamer_textfarbe' => '#FFFFFF', 'boerse_beamer_achsenfarbe' => '#9aa3b2'] as $fk => $fdef) {
+            $fv = (string)($_POST[$fk] ?? $fdef);
+            set_setting($fk, preg_match('/^#[0-9a-fA-F]{6}$/', $fv) ? $fv : $fdef);
+        }
+        set_setting('boerse_beamer_flash', (string)max(0, min(30, (int)($_POST['flash'] ?? 5))));
+        set_setting('boerse_beamer_abstrahl', (string)max(0, min(200, (int)($_POST['abstrahl'] ?? 60))));
+        $bl = (string)($_POST['label'] ?? 'auto');
+        set_setting('boerse_beamer_label', in_array($bl, ['auto', '1', '5', '15'], true) ? $bl : 'auto');
+        foreach ([
+            'boerse_beamer_px_x' => [8, 40, 14],
+            'boerse_beamer_px_y' => [8, 40, 14],
+            'boerse_beamer_px_badge' => [10, 48, 20],
+            'boerse_beamer_px_titel' => [12, 64, 28],
+            'boerse_beamer_px_preis' => [12, 56, 22],
+            'boerse_beamer_px_delta' => [10, 48, 18],
+        ] as $pk => $pb) {
+            set_setting($pk, (string)max($pb[0], min($pb[1], (int)($_POST[$pk] ?? $pb[2]))));
+        }
+        set_flash('Beamer-Ansicht gespeichert.');
     } elseif ($action === 'ereignis') {
         if (boerse_ereignis((int)$_POST['id'], (string)$_POST['art'])) {
             set_flash('Marktereignis ausgelöst.');
@@ -60,6 +83,7 @@ boerse_tick();
 
 $drinks = db()->query('SELECT * FROM boerse_drinks ORDER BY name ASC')->fetchAll();
 $S = boerse_settings();
+$D = boerse_beamer_design();
 
 include __DIR__ . '/../header.php';
 ?>
@@ -121,6 +145,45 @@ include __DIR__ . '/../header.php';
             <label>Crash-Chance % pro Intervall <input type="number" min="1" max="100" name="crash_chance" value="<?= (int)$S['crash_chance'] ?>"></label>
             <label>Crash-Faktor (0.65 = −35 %) <input type="number" step="0.05" min="0.2" max="0.99" name="crash_faktor" value="<?= h((string)$S['crash_faktor']) ?>"></label>
             <label>Maximal-Faktor über Basis <input type="number" step="0.1" min="1.2" max="10" name="max_faktor" value="<?= h((string)$S['max_faktor']) ?>"></label>
+        </div>
+        <button class="btn" type="submit">Speichern</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>🖥️ Beamer-Ansicht</h2>
+    <p class="muted">Beamer-Fenster: <a href="../boerse_beamer.php" target="_blank">boerse_beamer.php</a> (öffentlich, ohne Login · Layout 1/2/4/8, Slideshow, Drag &amp; Drop direkt im Fenster). Schriftgrößen gelten für Full-HD im 4er-Raster und skalieren automatisch mit der Kachelgröße.</p>
+    <form method="post">
+        <input type="hidden" name="action" value="save_beamer">
+        <div class="form-row">
+            <label>Chart-Typ
+                <select name="chart_typ">
+                    <option value="linie"<?= $D['chart_typ'] === 'linie' ? ' selected' : '' ?>>Linienchart</option>
+                    <option value="kerzen"<?= $D['chart_typ'] === 'kerzen' ? ' selected' : '' ?>>Kerzen (grün/rot)</option>
+                </select>
+            </label>
+            <label>Kerzen pro Chart <input type="number" min="8" max="40" name="kerzen" value="<?= (int)$D['kerzen'] ?>"></label>
+            <label class="check"><input type="checkbox" name="badge"<?= $D['badge'] ? ' checked' : '' ?>> Preis-Badge an der Linienspitze</label>
+            <label>Beschriftungsfarbe <input type="color" name="boerse_beamer_textfarbe" value="<?= h($D['textfarbe']) ?>" style="width:50px;padding:0"></label>
+            <label>Achsenfarbe <input type="color" name="boerse_beamer_achsenfarbe" value="<?= h($D['achsenfarbe']) ?>" style="width:50px;padding:0"></label>
+            <label>Zeit-Labels <select name="label">
+                <option value="auto"<?= $D['label_min'] === 'auto' ? ' selected' : '' ?>>Auto</option>
+                <option value="1"<?= $D['label_min'] === '1' ? ' selected' : '' ?>>jede Minute</option>
+                <option value="5"<?= $D['label_min'] === '5' ? ' selected' : '' ?>>alle 5 Min</option>
+                <option value="15"<?= $D['label_min'] === '15' ? ' selected' : '' ?>>alle 15 Min</option>
+            </select></label>
+        </div>
+        <div class="form-row">
+            <label>Flash-Dauer Preisänderung (Sek., 0 = aus) <input type="number" min="0" max="30" name="flash" value="<?= (int)$D['flash_sek'] ?>"></label>
+            <label>Crash-Abstrahlung (px, 0 = nur Rand) <input type="number" min="0" max="200" name="abstrahl" value="<?= (int)$D['abstrahl_px'] ?>"></label>
+            <label>Schrift X-Achse (px) <input type="number" min="8" max="40" name="boerse_beamer_px_x" value="<?= (int)$D['px_x'] ?>"></label>
+            <label>Schrift Y-Achse (px) <input type="number" min="8" max="40" name="boerse_beamer_px_y" value="<?= (int)$D['px_y'] ?>"></label>
+            <label>Schrift Preis-Badge (px) <input type="number" min="10" max="48" name="boerse_beamer_px_badge" value="<?= (int)$D['px_badge'] ?>"></label>
+        </div>
+        <div class="form-row">
+            <label>Schrift Überschrift (px) <input type="number" min="12" max="64" name="boerse_beamer_px_titel" value="<?= (int)$D['px_titel'] ?>"></label>
+            <label>Schrift Preis (px) <input type="number" min="12" max="56" name="boerse_beamer_px_preis" value="<?= (int)$D['px_preis'] ?>"></label>
+            <label>Schrift Delta ▲ (px) <input type="number" min="10" max="48" name="boerse_beamer_px_delta" value="<?= (int)$D['px_delta'] ?>"></label>
         </div>
         <button class="btn" type="submit">Speichern</button>
     </form>
