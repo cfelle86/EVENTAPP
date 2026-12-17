@@ -30,6 +30,8 @@ include __DIR__ . '/../header.php';
         ['🎯', 'Aktionen & Spiele', 'Gewinnspiele für Zielgruppen (Quiz, Rad, Rubbellos)', 'aktionen.php'],
         ['🎵', 'DJ-Chart-Game', 'Song-Pool, Runden starten & Auszahlung', 'charts.php'],
         ['📈', 'Börsencrash', 'Getränke-Kurse, Mechanik & Marktereignisse', 'boerse.php'],
+        ['📊', 'Umsatz-Analyse', 'Verkäufe, Check-ins & Umfrage-Trends', 'umsatz.php'],
+        ['⚡', 'Trend-Umfragen', 'Einmalige Gästefragen & Ausspielung', 'umfragen.php'],
         ['📊', 'Statistiken', 'Teilnahmen, Auszahlungsquote, Geschlecht & Alter', 'statistik.php'],
         ['🎟️', 'Tickets & Preise', 'Ticket-Typen, Bedingungen & Zielgruppen', 'tickets.php'],
         ['🚕', 'Partytaxi & 50/50', 'Korridore, Touren, Abrechnung & Erstattung', 'taxi.php'],

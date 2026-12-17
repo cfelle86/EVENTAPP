@@ -13,6 +13,7 @@ include __DIR__ . '/header.php';
     <h2>📈 Börsencrash – Getränke-Börse</h2>
     <p class="muted">Die Kurse ändern sich laufend: Wer kauft, treibt den Preis hoch – wer lange wartet, kauft billiger.
         Achtung: Überhitzte Kurse können <strong>crashen</strong>! 💥 Bezahlung direkt mit deinem Party-Guthaben.</p>
+    <button class="btn" type="button" onclick="window.open('boerse_beamer.php','boerse_beamer','width=1280,height=720')">🖼️ Beamer-Ansicht öffnen</button>
 </div>
 
 <div class="card" style="max-width:760px;margin:16px auto 0">

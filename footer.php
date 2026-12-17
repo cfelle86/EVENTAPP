@@ -82,6 +82,7 @@ if (!empty($uVerfall)) {
 <?php if (!empty($uVerfall)): ?>
 <button class="scheine-dock-toggle" id="scheine-dock-toggle" type="button" title="Meine Gutscheine">🎟️</button>
 <script src="https://cdn.jsdelivr.net/gh/davidshimjs/qrcodejs/qrcode.min.js"></script>
+<script>window.LOOT_ANIM = <?= loot_anim_aktiv() ? '1' : '0' ?>;</script>
 <script src="<?= $base ?>gutscheine.js?v=<?= filemtime(__DIR__ . '/gutscheine.js') ?>"></script>
 <?php endif; ?>
 <?php if ($playPopupZeigen && $playS): ?>

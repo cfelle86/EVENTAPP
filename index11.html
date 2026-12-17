@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎡 Glücksrad – Standalone</title>
+<style>
+    * { box-sizing: border-box; }
+    body {
+        margin: 0; padding: 20px;
+        background: #0d1117; color: #e6e9ef;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+        line-height: 1.5;
+    }
+    .card {
+        max-width: 1080px; margin: 0 auto 18px;
+        background: #151a23; border: 1px solid #2a3140; border-radius: 14px;
+        padding: 18px 22px;
+    }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    h3 { font-size: 16px; margin: 0 0 10px; }
+    .muted { color: #9aa3b2; font-size: 13px; }
+    .rad-bereich { display: flex; flex-direction: column; align-items: center; gap: 10px; touch-action: none; position: relative; }
+    #rad-canvas { max-width: 100%; height: auto; touch-action: none; cursor: grab; user-select: none; }
+    #rad-canvas:active { cursor: grabbing; }
+    .rad-ladehinweis { position: absolute; text-align: center; font-size: 15px; padding: 20px; line-height: 1.6; }
+    .rad-spannung { width: min(320px, 80%); height: 14px; background: #1b1f2a; border: 1px solid #2a3140; border-radius: 999px; position: relative; overflow: hidden; }
+    .rad-spannung-fuellung { height: 100%; width: 0; background: linear-gradient(90deg, #ffe066, #ff2d78); transition: width .08s; }
+    .rad-spannung-label { position: absolute; inset: 0; font-size: 10px; display: flex; align-items: center; justify-content: center; color: #fff; text-shadow: 0 1px 2px #000; }
+    .rad-ergebnis { margin-top: 12px; padding: 12px 14px; border-radius: 10px; text-align: center; font-weight: 600; }
+    .rad-ergebnis.gewonnen { background: rgba(25, 118, 210, .18); border: 1px solid #1976D2; color: #9ecbff; }
+    .rad-ergebnis.joker { background: rgba(229, 57, 53, .15); border: 1px solid #E53935; color: #ff9e9a; }
+    .rad-ergebnis.uebung { background: rgba(255, 214, 0, .12); border: 1px solid #ffd600; color: #ffe37a; }
+    .rad-ergebnis.gesperrt { background: rgba(255, 45, 80, .12); border: 1px solid #ff2d50; color: #ff9aae; }
+    .rad-regler {
+        display: grid; grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: repeat(6, auto); grid-auto-flow: column;
+        gap: 14px 24px; align-items: end; margin-top: 14px;
+    }
+    .rad-regler .regler { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .rad-regler .regler label { font-size: 12px; margin: 0; color: #9aa3b2; }
+    .rad-regler .regler input[type=range] { width: 100%; }
+    .btn {
+        display: inline-block; padding: 8px 14px; border-radius: 9px; border: 1px solid #2f6feb;
+        background: #1f6feb; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px;
+    }
+    .btn.ghost { background: transparent; border-color: #3a4356; color: #cdd3de; }
+    .btn.small { padding: 6px 10px; font-size: 12px; }
+    .btn:hover { filter: brightness(1.1); }
+    .rad-gruppen { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
+    .rad-gruppen span { font-size: 11px; color: #7d8697; text-transform: uppercase; letter-spacing: .06em; }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <h1>🎡 Glücksrad – Standalone</h1>
+    <p class="muted">Eigenständige Version ohne Server: Rad am unteren Rand packen, ziehen und loslassen. Einstellungen wirken sofort, mit 💾 lassen sie sich dauerhaft speichern (im Browser).</p>
+</div>
+
+<div class="card">
+    <h3>🧪 Rad</h3>
+    <div class="rad-bereich">
+        <div class="rad-ladehinweis" id="rad-ladehinweis">🎡 Das Glücksrad wird geladen …</div>
+        <canvas id="rad-canvas" width="560" height="560"></canvas>
+        <div class="rad-spannung" id="rad-spannung" hidden>
+            <div class="rad-spannung-fuellung" id="rad-spannung-fuellung"></div>
+            <span class="rad-spannung-label">↨ Spannung</span>
+        </div>
+        <div class="rad-ergebnis" id="rad-ergebnis" hidden></div>
+    </div>
+</div>
+
+<div class="card">
+    <h3>⚙️ Einstellungen</h3>
+    <div class="rad-gruppen">
+        <span>Spalte 1: Geometrie</span>
+        <span>Spalte 2: Lauf-Verhalten</span>
+        <span>Spalte 3: Ball &amp; Steuerung</span>
+    </div>
+    <div class="rad-regler">
+        <div class="regler"><label>Rad-Vergrößerung (%): <strong id="rad-radius-wert">0</strong></label>
+        <input type="range" id="rad-radius" min="0" max="20" step="1" value="0"></div>
+        <div class="regler"><label>Innerer Kreis (%): <strong id="rad-inner-wert">40</strong></label>
+        <input type="range" id="rad-inner" min="10" max="40" step="1" value="40"></div>
+        <div class="regler"><label>Steg-Kranz (%): <strong id="rad-kranz-wert">100</strong></label>
+        <input type="range" id="rad-kranz" min="0" max="100" step="5" value="100"></div>
+        <div class="regler"><label>Rand-Spitzen (%): <strong id="rad-rasp-wert">0</strong></label>
+        <input type="range" id="rad-rasp" min="0" max="10" step="0.5" value="0"></div>
+        <div class="regler"><label>Innen-Spitzen (%): <strong id="rad-innsp-wert">0</strong></label>
+        <input type="range" id="rad-innsp" min="0" max="10" step="0.5" value="0"></div>
+        <div class="regler"><label>Innen-Speichen (%): <strong id="rad-innspk-wert">0</strong></label>
+        <input type="range" id="rad-innspk" min="0" max="10" step="0.5" value="0"></div>
+
+        <div class="regler"><label>Zug-Intensität: <strong id="rad-sens-wert">1</strong>×</label>
+        <input type="range" id="rad-sens" min="0" max="2" step="0.1" value="1"></div>
+        <div class="regler"><label>Anfangs-Widerstand: <strong id="rad-startw-wert">1</strong></label>
+        <input type="range" id="rad-startw" min="0.2" max="5" step="0.05" value="1"></div>
+        <div class="regler"><label>Laufzeit: <strong id="rad-laufzeit-wert">1</strong>×</label>
+        <input type="range" id="rad-laufzeit" min="0.5" max="3" step="0.1" value="1"></div>
+        <div class="regler"><label>Kugellager-Widerstand: <strong id="rad-widerstand-wert">1</strong></label>
+        <input type="range" id="rad-widerstand" min="0.2" max="3" step="0.05" value="1"></div>
+        <div class="regler"><label>Auslauf-Widerstand: <strong id="rad-auslauf-wert">0.05</strong></label>
+        <input type="range" id="rad-auslauf" min="0.05" max="3" step="0.01" value="0.05"></div>
+        <div class="regler"><label>Mulden-Halt (−100 … +100): <strong id="rad-halt-wert">0</strong></label>
+        <input type="range" id="rad-halt" min="-100" max="100" step="5" value="0"></div>
+
+        <div class="regler"><label>Ballgröße (Bogenlängen): <strong id="rad-ball-wert">1.8</strong></label>
+        <input type="range" id="rad-ball" min="1" max="2" step="0.1" value="1.8"></div>
+        <div class="regler"><label>Elastizität grob: <strong id="rad-elast-wert">0.55</strong></label>
+        <input type="range" id="rad-elast" min="0.2" max="2" step="0.05" value="0.55"></div>
+        <div class="regler"><label>Elastizität fein: <strong id="rad-elastfein-wert">0</strong></label>
+        <input type="range" id="rad-elastfein" min="-0.1" max="0.1" step="0.01" value="0"></div>
+        <div class="regler"><label>Schwerkraft: <strong id="rad-grav-wert">4.2</strong></label>
+        <input type="range" id="rad-grav" min="1" max="20" step="0.1" value="4.2"></div>
+        <div class="regler"><label>&nbsp;</label><button class="btn small ghost" id="rad-sound-btn" type="button">🔊 Sound an</button></div>
+        <div class="regler"><label>&nbsp;</label><button class="btn small" id="rad-save-btn" type="button">💾 Einstellungen speichern</button> <span id="rad-save-status" class="muted"></span></div>
+    </div>
+</div>
+
+<script>
+window.RAD_TEST = true;
+window.RAD_DARF = true;
+window.RAD_WIDERSTAND = 1;
+window.RAD_AUSLAUF_W = 0.05;
+window.RAD_RADIUS = 0;
+window.RAD_INNER = 40;
+window.RAD_INNER_SPITZE = 0;
+window.RAD_INNER_SPEICHE = 0;
+window.RAD_KRANZ = 100;
+window.RAD_RAND_SPITZE = 0;
+window.RAD_HALT = 0;
+window.RAD_BALL = 1.8;
+window.RAD_GRAV = 4.2;
+window.RAD_START_W = 1;
+window.RAD_ELAST = 0.55;
+window.RAD_ELAST_FEIN = 0;
+window.RAD_GRUNDFARBE = '#888888';
+window.RAD_GESCHLECHT = 'm';
+
+(function () {
+    'use strict';
+    var MAP = {
+        'rad-widerstand': ['RAD_WIDERSTAND_LIVE', 'rad-widerstand-wert'],
+        'rad-auslauf':    ['RAD_AUSLAUF_W_LIVE', 'rad-auslauf-wert'],
+        'rad-radius':     ['RAD_RADIUS_LIVE', 'rad-radius-wert'],
+        'rad-inner':      ['RAD_INNER_LIVE', 'rad-inner-wert'],
+        'rad-innsp':      ['RAD_INNER_SPITZE_LIVE', 'rad-innsp-wert'],
+        'rad-innspk':     ['RAD_INNER_SPEICHE_LIVE', 'rad-innspk-wert'],
+        'rad-kranz':      ['RAD_KRANZ_LIVE', 'rad-kranz-wert'],
+        'rad-rasp':       ['RAD_RAND_SPITZE_LIVE', 'rad-rasp-wert'],
+        'rad-halt':       ['RAD_HALT_LIVE', 'rad-halt-wert'],
+        'rad-startw':     ['RAD_START_W_LIVE', 'rad-startw-wert'],
+        'rad-grav':       ['RAD_GRAV_LIVE', 'rad-grav-wert'],
+        'rad-ball':       ['RAD_BALL_LIVE', 'rad-ball-wert'],
+        'rad-elast':      ['RAD_ELAST_LIVE', 'rad-elast-wert'],
+        'rad-elastfein':  ['RAD_ELAST_FEIN_LIVE', 'rad-elastfein-wert']
+    };
+    var BASIS = {
+        'rad-widerstand': 'RAD_WIDERSTAND', 'rad-auslauf': 'RAD_AUSLAUF_W',
+        'rad-radius': 'RAD_RADIUS', 'rad-inner': 'RAD_INNER',
+        'rad-innsp': 'RAD_INNER_SPITZE', 'rad-innspk': 'RAD_INNER_SPEICHE',
+        'rad-kranz': 'RAD_KRANZ', 'rad-rasp': 'RAD_RAND_SPITZE',
+        'rad-halt': 'RAD_HALT', 'rad-startw': 'RAD_START_W',
+        'rad-grav': 'RAD_GRAV', 'rad-ball': 'RAD_BALL',
+        'rad-elast': 'RAD_ELAST', 'rad-elastfein': 'RAD_ELAST_FEIN'
+    };
+
+    var gespeichert = null;
+    try { gespeichert = JSON.parse(localStorage.getItem('rad_standalone') || 'null'); } catch (e) {}
+    if (gespeichert) {
+        for (var id0 in gespeichert) {
+            var el0 = document.getElementById(id0);
+            if (el0) el0.value = gespeichert[id0];
+        }
+    }
+
+    function anwenden(id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        var live = MAP[id] && MAP[id][0];
+        if (live) window[live] = el.value;
+        if (BASIS[id]) window[BASIS[id]] = el.value;
+        var x = MAP[id] && document.getElementById(MAP[id][1]);
+        if (x) x.textContent = el.value;
+    }
+
+    for (var id in MAP) {
+        (function (id) {
+            anwenden(id);
+            var el = document.getElementById(id);
+            if (el) el.addEventListener('input', function () { anwenden(id); });
+        })(id);
+    }
+
+    var saveBtn = document.getElementById('rad-save-btn');
+    if (saveBtn) {
+        saveBtn.addEventListener('click', function () {
+            var werte = {};
+            for (var id in MAP) {
+                var el = document.getElementById(id);
+                if (el) werte[id] = el.value;
+            }
+            var sL = document.getElementById('rad-laufzeit');
+            var sS = document.getElementById('rad-sens');
+            if (sL) werte['rad-laufzeit'] = sL.value;
+            if (sS) werte['rad-sens'] = sS.value;
+            try {
+                localStorage.setItem('rad_standalone', JSON.stringify(werte));
+                var s = document.getElementById('rad-save-status');
+                if (s) {
+                    s.textContent = '✅ Gespeichert';
+                    setTimeout(function () { s.textContent = ''; }, 4000);
+                }
+            } catch (e) {
+                var s2 = document.getElementById('rad-save-status');
+                if (s2) s2.textContent = '❌ Speichern fehlgeschlagen';
+            }
+        });
+    }
+})();
+</script>
+<script src="gaesteliste.js"></script>
+
+</body>
+</html>

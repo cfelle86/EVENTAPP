@@ -20,6 +20,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     isset($_POST['aktiv']) ? 1 : 0,
                     isset($_POST['boerse']) ? 1 : 0,
                 ]);
+            if (isset($_POST['boerse'])) {
+                $preis = max(0, (float)($_POST['preis'] ?? 0));
+                $chk = db()->prepare('SELECT COUNT(*) AS c FROM boerse_drinks WHERE name = ?');
+                $chk->execute([mb_substr($name, 0, 64)]);
+                if ((int)$chk->fetch()['c'] === 0) {
+                    db()->prepare('INSERT INTO boerse_drinks (name, basispreis, kurs, min_preis, aktiv) VALUES (?, ?, ?, ?, 1)')
+                        ->execute([mb_substr($name, 0, 64), $preis, $preis, max(0.99, $preis * 0.5)]);
+                }
+            }
             set_flash('Getränk angelegt.');
         } else {
             set_flash('Name fehlt.', 'error');
@@ -40,6 +49,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 isset($_POST['boerse']) ? 1 : 0,
                 $id,
             ]);
+        if (isset($_POST['boerse'])) {
+            $name = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 64);
+            $preis = max(0, (float)($_POST['preis'] ?? 0));
+            $chk = db()->prepare('SELECT COUNT(*) AS c FROM boerse_drinks WHERE name = ?');
+            $chk->execute([$name]);
+            if ((int)$chk->fetch()['c'] === 0) {
+                db()->prepare('INSERT INTO boerse_drinks (name, basispreis, kurs, min_preis, aktiv) VALUES (?, ?, ?, ?, 1)')
+                    ->execute([$name, $preis, $preis, max(0.99, $preis * 0.5)]);
+            }
+        }
         set_flash('Getränk gespeichert.');
         header('Location: getraenke.php');
         exit;

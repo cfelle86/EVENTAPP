@@ -54,6 +54,15 @@ function ensure_columns(PDO $pdo): void
         ['users', 'eingeladen_von', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
         ['users', 'herz_nummer', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
         ['gewinne', 'titel', DB_DRIVER === 'mysql' ? "VARCHAR(160) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''"],
+        ['boerse_drinks', 'raster', DB_DRIVER === 'mysql' ? 'DOUBLE NOT NULL DEFAULT 0.5' : 'REAL NOT NULL DEFAULT 0.5'],
+        ['boerse_drinks', 'anim_kurs', DB_DRIVER === 'mysql' ? 'DOUBLE DEFAULT NULL' : 'REAL DEFAULT NULL'],
+        ['boerse_kurse', 'anim', DB_DRIVER === 'mysql' ? 'DOUBLE DEFAULT NULL' : 'REAL DEFAULT NULL'],
+        ['boerse_drinks', 'crash_start', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
+        ['boerse_drinks', 'crash_start_kurs', DB_DRIVER === 'mysql' ? 'DOUBLE DEFAULT NULL' : 'REAL DEFAULT NULL'],
+        ['boerse_drinks', 'crash_ziel', DB_DRIVER === 'mysql' ? 'DOUBLE DEFAULT NULL' : 'REAL DEFAULT NULL'],
+        ['boerse_drinks', 'crash_ts', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
+        ['boerse_drinks', 'session_tief', DB_DRIVER === 'mysql' ? 'DOUBLE DEFAULT NULL' : 'REAL DEFAULT NULL'],
+        ['boerse_drinks', 'erholung_ts', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
     ];
     foreach ($spalten as [$tabelle, $spalte, $ddl]) {
         if (DB_DRIVER === 'mysql') {
@@ -314,12 +323,21 @@ function sqlite_schema(): array
             basispreis REAL NOT NULL DEFAULT 2.5,
             kurs REAL NOT NULL DEFAULT 2.5,
             min_preis REAL NOT NULL DEFAULT 0.99,
+            raster REAL NOT NULL DEFAULT 0.5,
+            anim_kurs REAL DEFAULT NULL,
+            crash_start INTEGER DEFAULT NULL,
+            crash_start_kurs REAL DEFAULT NULL,
+            crash_ziel REAL DEFAULT NULL,
+            crash_ts INTEGER DEFAULT NULL,
+            session_tief REAL DEFAULT NULL,
+            erholung_ts INTEGER DEFAULT NULL,
             aktiv INTEGER NOT NULL DEFAULT 1
         )",
         "CREATE TABLE IF NOT EXISTS boerse_kurse (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             drink_id INTEGER NOT NULL,
             kurs REAL NOT NULL,
+            anim REAL DEFAULT NULL,
             ereignis TEXT DEFAULT NULL,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         )",
@@ -507,6 +525,21 @@ function sqlite_schema(): array
             chat_id INTEGER DEFAULT NULL,
             erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
             fertig_am TEXT DEFAULT NULL
+        )",
+        "CREATE TABLE IF NOT EXISTS umfrage_fragen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            frage TEXT NOT NULL,
+            typ TEXT NOT NULL DEFAULT 'text',
+            optionen TEXT NOT NULL DEFAULT '',
+            aktiv INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )",
+        "CREATE TABLE IF NOT EXISTS umfrage_antworten (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            frage_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            antwort TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
         )",
         "CREATE TABLE IF NOT EXISTS chats (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -754,12 +787,21 @@ function mysql_schema(): array
             basispreis DECIMAL(10,2) NOT NULL DEFAULT 2.5,
             kurs DECIMAL(10,2) NOT NULL DEFAULT 2.5,
             min_preis DECIMAL(10,2) NOT NULL DEFAULT 0.99,
+            raster DOUBLE NOT NULL DEFAULT 0.5,
+            anim_kurs DOUBLE DEFAULT NULL,
+            crash_start INT DEFAULT NULL,
+            crash_start_kurs DOUBLE DEFAULT NULL,
+            crash_ziel DOUBLE DEFAULT NULL,
+            crash_ts INT DEFAULT NULL,
+            session_tief DOUBLE DEFAULT NULL,
+            erholung_ts INT DEFAULT NULL,
             aktiv TINYINT NOT NULL DEFAULT 1
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "CREATE TABLE IF NOT EXISTS boerse_kurse (
             id INT AUTO_INCREMENT PRIMARY KEY,
             drink_id INT NOT NULL,
             kurs DECIMAL(10,2) NOT NULL,
+            anim DOUBLE DEFAULT NULL,
             ereignis VARCHAR(40) DEFAULT NULL,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
@@ -947,6 +989,21 @@ function mysql_schema(): array
             chat_id INT DEFAULT NULL,
             erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             fertig_am DATETIME DEFAULT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS umfrage_fragen (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            frage TEXT NOT NULL,
+            typ VARCHAR(20) NOT NULL DEFAULT 'text',
+            optionen TEXT,
+            aktiv INT NOT NULL DEFAULT 1,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS umfrage_antworten (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            frage_id INT NOT NULL,
+            user_id INT NOT NULL,
+            antwort TEXT,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "CREATE TABLE IF NOT EXISTS chats (
             id INT AUTO_INCREMENT PRIMARY KEY,
