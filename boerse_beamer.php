@@ -345,9 +345,8 @@
             return;
         }
         var f = fFaktor(ch);
-        var badgeW = D.badge ? px(D.px_badge, f) * 2.2 : px(14, f);
         var padL = px(D.px_y, f) * 5.4 + 10;
-        var padR = badgeW + 10;
+        var padR = 12;
         var padT = px(D.px_badge, f) * 0.6 + 8;
         var padB = px(D.px_x, f) * 1.9;
         var plotW = cw - padL - padR, plotH = ch - padT - padB;
@@ -467,7 +466,7 @@
             ctx.font = '700 ' + fs + 'px sans-serif';
             var tw = ctx.measureText(txt).width + 14;
             var th = fs + 8;
-            var bx2 = Math.min(cw - tw - 2, Math.max(padL, tipX - 4));
+            var bx2 = Math.max(2, tipX - tw - 6);
             var by2 = Math.min(ch - th - 2, Math.max(2, tipY - th / 2));
             ctx.save();
             ctx.globalAlpha = Math.max(0.1, Math.min(1, (D.badge_alpha === undefined ? 100 : D.badge_alpha) / 100));
