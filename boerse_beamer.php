@@ -33,6 +33,25 @@
     #grid.l2 { grid-template-columns: repeat(2, 1fr); grid-template-rows: 1fr; }
     #grid.l4 { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); }
     #grid.l8 { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); }
+    #grid.lL { grid-template-columns: 1.15fr 1fr 1fr 1fr; grid-template-rows: repeat(3, 1fr); }
+    .tile.listen-tile { grid-row: 1 / span 3; grid-column: 1; cursor: default; overflow: hidden; }
+    .listen-tile .liste { flex: 1 1 auto; overflow: hidden; display: flex; flex-direction: column; }
+    .listen-tile .liste .zeile {
+        display: flex; align-items: baseline; gap: 10px;
+        padding: 4px 2px; border-bottom: 1px solid rgba(255,255,255,.06); flex: 0 0 auto;
+    }
+    .listen-tile .liste .zeile .lname { flex: 1 1 auto; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .listen-tile .liste .zeile .lpreis { font-weight: 700; font-variant-numeric: tabular-nums; border-radius: 6px; padding: 0 8px; }
+    .listen-tile .liste .zeile .lpct { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .lpct.up, .pct.up { color: #4caf50; }
+    .lpct.down, .pct.down { color: #e53935; }
+    .lpct.flat, .pct.flat { color: #9aa3b2; }
+    .kopf .preis.flash-up { animation: preisFlashUp var(--flash) ease-out; }
+    .kopf .preis.flash-down { animation: preisFlashDown var(--flash) ease-out; }
+    @keyframes preisFlashUp { 0% { background: rgba(76, 175, 80, .95); color: #fff; } 85% { background: rgba(76, 175, 80, .9); color: #fff; } 100% { background: transparent; } }
+    @keyframes preisFlashDown { 0% { background: rgba(229, 57, 53, .95); color: #fff; } 85% { background: rgba(229, 57, 53, .9); color: #fff; } 100% { background: transparent; } }
+    .lpreis.flash-up { animation: preisFlashUp var(--flash) ease-out; }
+    .lpreis.flash-down { animation: preisFlashDown var(--flash) ease-out; }
     .tile {
         position: relative; display: flex; flex-direction: column;
         background: #000; border: 1px solid #262c38; border-radius: 14px;
@@ -84,6 +103,7 @@
     <button class="btn" data-lay="2">2</button>
     <button class="btn" data-lay="4">4</button>
     <button class="btn" data-lay="8">8</button>
+    <button class="btn" data-lay="L">📋 9+Liste</button>
     <button class="btn" id="btn-slide">🎞️ Slideshow</button>
     <button class="btn" id="btn-full">⛶ Vollbild</button>
 </header>
@@ -107,6 +127,7 @@
     var grid = document.getElementById('grid');
     var leer = document.getElementById('leer');
     var btnSlide = document.getElementById('btn-slide');
+    var listeTile = null;
 
     function fmt(v) { return Number(v).toFixed(2).replace('.', ',') + ' €'; }
     function fmtPct(v) {
@@ -138,8 +159,66 @@
     function sichtbare() {
         var sorted = sortiere();
         if (slideshow) return [sorted[slideIdx % Math.max(1, sorted.length)]];
+        if (layout === 'L') return sorted.slice(0, 9);
         var n = layout === '1' ? 1 : layout === '2' ? 2 : layout === '8' ? 8 : 4;
         return sorted.slice(0, n);
+    }
+
+    function baueListe() {
+        var tile = document.createElement('div');
+        tile.className = 'tile listen-tile';
+        var kopf = document.createElement('div');
+        kopf.className = 'kopf';
+        var titel = document.createElement('span');
+        titel.className = 'titel';
+        titel.textContent = 'Alle Getränke';
+        kopf.appendChild(titel);
+        var liste = document.createElement('div');
+        liste.className = 'liste';
+        tile.appendChild(kopf); tile.appendChild(liste);
+        tile._liste = liste; tile._ltitel = titel;
+        return tile;
+    }
+
+    function updateListe() {
+        if (!listeTile) listeTile = baueListe();
+        listeTile._ltitel.style.fontSize = px(D.px_titel, fFaktor(listeTile.clientHeight)) + 'px';
+        var fs = px(Math.min(D.px_titel, 18), fFaktor(listeTile.clientHeight));
+        var fsPreis = px(D.px_preis, fFaktor(listeTile.clientHeight) * 0.85);
+        var fsPct = px(D.px_prozent, fFaktor(listeTile.clientHeight) * 0.8);
+        var vorhanden = {};
+        var rows = listeTile._liste.querySelectorAll('.zeile');
+        var byId = {};
+        rows.forEach(function (z) { byId[z.dataset.id] = z; });
+        sortiere().forEach(function (d) {
+            vorhanden[d.id] = true;
+            var z = byId[d.id];
+            if (!z) {
+                z = document.createElement('div');
+                z.className = 'zeile';
+                z.dataset.id = d.id;
+                var ln = document.createElement('span'); ln.className = 'lname';
+                var lp = document.createElement('span'); lp.className = 'lpreis';
+                var lc = document.createElement('span'); lc.className = 'lpct flat';
+                z.appendChild(ln); z.appendChild(lp); z.appendChild(lc);
+                z._ln = ln; z._lp = lp; z._lc = lc;
+                listeTile._liste.appendChild(z);
+            }
+            z._ln.textContent = d.name;
+            z._ln.style.fontSize = fs + 'px';
+            z._lp.textContent = fmt(d.kurs);
+            z._lp.style.fontSize = fsPreis + 'px';
+            var p = d.start_kurs ? (d.anim - d.start_kurs) / d.start_kurs * 100 : 0;
+            z._lc.textContent = fmtPct(p);
+            z._lc.className = 'lpct ' + (p > 0.05 ? 'up' : (p < -0.05 ? 'down' : 'flat'));
+            z._lc.style.fontSize = fsPct + 'px';
+            if (D && D.flash_sek > 0 && letzteAnim[d.id] !== undefined && Math.abs(d.anim - letzteAnim[d.id]) >= 0.005) {
+                z._lp.classList.remove('flash-up', 'flash-down');
+                void z._lp.offsetWidth;
+                z._lp.classList.add(d.anim > letzteAnim[d.id] ? 'flash-up' : 'flash-down');
+                z._lp.style.setProperty('--flash', D.flash_sek + 's');
+            }
+        });
     }
 
     function baueTile(d) {
@@ -214,11 +293,20 @@
         var flashMs = (D && D.flash_sek ? D.flash_sek : 5) * 1000;
         var alt = letzteAnim[d.id];
         if (alt !== undefined && D && D.flash_sek > 0 && Math.abs(d.anim - alt) >= 0.005) {
+            var flashCls = d.anim > alt ? 'flash-up' : 'flash-down';
             el.classList.remove('flash-up', 'flash-down');
             void el.offsetWidth;
-            el.classList.add(d.anim > alt ? 'flash-up' : 'flash-down');
+            el.classList.add(flashCls);
             el.style.setProperty('--flash', D.flash_sek + 's');
-            setTimeout(function () { el.classList.remove('flash-up', 'flash-down'); }, flashMs + 60);
+            var preisEl = tile._preis;
+            preisEl.classList.remove('flash-up', 'flash-down');
+            void preisEl.offsetWidth;
+            preisEl.classList.add(flashCls);
+            preisEl.style.setProperty('--flash', D.flash_sek + 's');
+            setTimeout(function () {
+                el.classList.remove('flash-up', 'flash-down');
+                preisEl.classList.remove('flash-up', 'flash-down');
+            }, flashMs + 60);
         }
         letzteAnim[d.id] = d.anim;
         el.className = cls;
@@ -257,9 +345,9 @@
             return;
         }
         var f = fFaktor(ch);
-        var badgeW = D.badge ? px(D.px_badge, f) * 4.2 : px(14, f);
+        var badgeW = D.badge ? px(D.px_badge, f) * 2.2 : px(14, f);
         var padL = px(D.px_y, f) * 5.4 + 10;
-        var padR = badgeW + 14;
+        var padR = badgeW + 10;
         var padT = px(D.px_badge, f) * 0.6 + 8;
         var padB = px(D.px_x, f) * 1.9;
         var plotW = cw - padL - padR, plotH = ch - padT - padB;
@@ -332,17 +420,6 @@
                 var yO = yW(k.o), yC = yW(c);
                 ctx.fillStyle = farbe;
                 ctx.fillRect(xc - bw / 2, Math.min(yO, yC), bw, Math.max(2, Math.abs(yC - yO)));
-                if (k.e === 'CRASH') {
-                    ctx.fillStyle = '#ff1744';
-                    ctx.font = px(D.px_badge, f) * 0.8 + 'px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText('💥', xc, Math.max(padT, yW(k.h) - 14));
-                } else if (k.e === 'ERHOLUNG') {
-                    ctx.fillStyle = '#4caf50';
-                    ctx.font = px(D.px_badge, f) * 0.8 + 'px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText('📈', xc, Math.max(padT, yW(k.h) - 14));
-                }
             });
         } else {
             ctx.strokeStyle = D.textfarbe;
@@ -377,15 +454,9 @@
                     ctx.setLineDash([]);
                     ctx.fillStyle = '#ff1744';
                     ctx.beginPath(); ctx.arc(xp, yp, 5, 0, 2 * Math.PI); ctx.fill();
-                    ctx.font = px(D.px_badge, f) * 0.8 + 'px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText('💥', xp, Math.max(padT, yp - 16));
                 } else {
                     ctx.fillStyle = '#4caf50';
                     ctx.beginPath(); ctx.arc(xp, yp, 4, 0, 2 * Math.PI); ctx.fill();
-                    ctx.font = px(D.px_badge, f) * 0.8 + 'px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText('📈', xp, Math.max(padT, yp - 16));
                 }
             });
         }
@@ -396,8 +467,10 @@
             ctx.font = '700 ' + fs + 'px sans-serif';
             var tw = ctx.measureText(txt).width + 14;
             var th = fs + 8;
-            var bx2 = Math.min(cw - tw - 2, Math.max(padL, tipX - tw / 2));
+            var bx2 = Math.min(cw - tw - 2, Math.max(padL, tipX - 4));
             var by2 = Math.min(ch - th - 2, Math.max(2, tipY - th / 2));
+            ctx.save();
+            ctx.globalAlpha = Math.max(0.1, Math.min(1, (D.badge_alpha === undefined ? 100 : D.badge_alpha) / 100));
             var bg = d.diff > 0.004 ? '#2e7d32' : (d.diff < -0.004 ? '#c62828' : '#455a64');
             var r = th / 2;
             ctx.beginPath();
@@ -413,6 +486,7 @@
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(txt, bx2 + tw / 2, by2 + th / 2 + 1);
+            ctx.restore();
         }
     }
 
@@ -421,6 +495,15 @@
         var ids = {};
         sichtbar.forEach(function (d) { ids[d.id] = true; });
         grid.className = slideshow ? 'l1' : 'l' + layout;
+        if (layout === 'L' && !slideshow) {
+            if (!listeTile) listeTile = baueListe();
+            grid.appendChild(listeTile);
+            listeTile.classList.remove('versteckt');
+            updateListe();
+        } else if (listeTile) {
+            listeTile.classList.add('versteckt');
+        }
+        sichtbar.forEach(function (d) { grid.appendChild(tiles[d.id] || (tiles[d.id] = baueTile(d))); });
         drinks.forEach(function (d) {
             var tile = tiles[d.id];
             if (!tile) tile = tiles[d.id] = baueTile(d);
@@ -486,7 +569,7 @@
         else document.documentElement.requestFullscreen();
     });
     document.addEventListener('keydown', function (e) {
-        if (e.key === '1' || e.key === '2' || e.key === '4' || e.key === '8') setLayout(e.key);
+        if (e.key === '1' || e.key === '2' || e.key === '4' || e.key === '8' || e.key === 'l' || e.key === 'L') setLayout(e.key.toLowerCase() === 'l' ? 'L' : e.key);
         else if (e.key === 's' || e.key === 'S') btnSlide.click();
         else if (e.key === 'f' || e.key === 'F') document.getElementById('btn-full').click();
     });

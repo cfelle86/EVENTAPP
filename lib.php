@@ -675,6 +675,7 @@ function boerse_beamer_design(): array
         'chart_typ' => boerse_setting('boerse_beamer_chart_typ', 'linie') === 'kerzen' ? 'kerzen' : 'linie',
         'kerzen' => (int)$zahl('boerse_beamer_kerzen', 8, 40, 15),
         'badge' => boerse_setting('boerse_beamer_badge', '1') === '1',
+        'badge_alpha' => (int)$zahl('boerse_beamer_badge_alpha', 0, 100, 100),
         'textfarbe' => $hex('boerse_beamer_textfarbe', '#FFFFFF'),
         'achsenfarbe' => $hex('boerse_beamer_achsenfarbe', '#9aa3b2'),
         'flash_sek' => (int)$zahl('boerse_beamer_flash', 0, 30, 5),
@@ -716,6 +717,23 @@ function boerse_history(int $drinkId, int $limit = 30): array
     $st = db()->prepare('SELECT kurs, ereignis, created_at FROM boerse_kurse WHERE drink_id = ? ORDER BY id DESC LIMIT ' . (int)$limit);
     $st->execute([$drinkId]);
     return array_reverse($st->fetchAll());
+}
+
+/* ================= Umfragen ================= */
+
+function umfrage_intervall(): int
+{
+    return max(1, min(50, (int)boerse_setting('umfrage_intervall', 1)));
+}
+
+function umfrage_anzahl(): int
+{
+    return max(1, min(5, (int)boerse_setting('umfrage_anzahl', 2)));
+}
+
+function loot_anim_aktiv(): bool
+{
+    return boerse_setting('loot_anim', '1') === '1';
 }
 
 /* ================= Sperren ================= */

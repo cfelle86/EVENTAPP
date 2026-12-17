@@ -526,6 +526,21 @@ function sqlite_schema(): array
             erstellt_am TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
             fertig_am TEXT DEFAULT NULL
         )",
+        "CREATE TABLE IF NOT EXISTS umfrage_fragen (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            frage TEXT NOT NULL,
+            typ TEXT NOT NULL DEFAULT 'text',
+            optionen TEXT NOT NULL DEFAULT '',
+            aktiv INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )",
+        "CREATE TABLE IF NOT EXISTS umfrage_antworten (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            frage_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            antwort TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )",
         "CREATE TABLE IF NOT EXISTS chats (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             spiel_id INTEGER DEFAULT NULL,
@@ -974,6 +989,21 @@ function mysql_schema(): array
             chat_id INT DEFAULT NULL,
             erstellt_am DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             fertig_am DATETIME DEFAULT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS umfrage_fragen (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            frage TEXT NOT NULL,
+            typ VARCHAR(20) NOT NULL DEFAULT 'text',
+            optionen TEXT,
+            aktiv INT NOT NULL DEFAULT 1,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS umfrage_antworten (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            frage_id INT NOT NULL,
+            user_id INT NOT NULL,
+            antwort TEXT,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "CREATE TABLE IF NOT EXISTS chats (
             id INT AUTO_INCREMENT PRIMARY KEY,

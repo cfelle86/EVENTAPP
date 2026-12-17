@@ -912,10 +912,18 @@
 
     function radScheinHinzufuegen(g) {
         var el = document.createElement('div');
-        el.className = 'geldschein dock-schein rad-gewinn-schein';
-        el.innerHTML = '<span class="schein-wert">Frei</span>' +
-            '<span class="schein-titel">' + (g.titel || 'Gästeliste').replace(/[<>&]/g, '') + '</span>';
+        el.className = 'ticket-schein dock-schein rad-gewinn-schein';
+        el.innerHTML = '<span class="ticket-kopf">🎟 TICKET</span>' +
+            '<span class="schein-titel">' + (g.titel || 'Gästeliste').replace(/[<>&]/g, '') + '</span>' +
+            '<span class="ticket-fuss">Freier Eintritt</span>';
         el.title = (g.titel || 'Gästeliste') + ' – antippen für den QR-Code';
+        if (window.LOOT_ANIM) {
+            el.classList.add('loot');
+            el.addEventListener('click', function aufheben() {
+                el.classList.remove('loot');
+                el.removeEventListener('click', aufheben);
+            });
+        }
         el.addEventListener('click', function () { radZeigeQR(g.code); });
         document.body.appendChild(el);
     }

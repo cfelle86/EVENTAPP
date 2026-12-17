@@ -95,6 +95,95 @@ if ($sperre && ($activePage ?? '') !== 'einstellungen'):
 </body>
 </html>
 <?php exit; endif; ?>
+<?php
+if ($u && empty($_SESSION['oeffnung_gezahlt'])) {
+    $_SESSION['oeffnung_gezahlt'] = 1;
+    db()->prepare('UPDATE users SET oeffnungs_zaehler = COALESCE(oeffnungs_zaehler, 0) + 1 WHERE id = ?')->execute([(int)$u['id']]);
+    $st = db()->prepare('SELECT COALESCE(oeffnungs_zaehler, 0) AS z FROM users WHERE id = ?');
+    $st->execute([(int)$u['id']]);
+    $oeffnungsZaehler = (int)$st->fetch()['z'];
+    $umfrageZeigen = ($oeffnungsZaehler % umfrage_intervall()) === 0 ? 1 : 0;
+} else {
+    $umfrageZeigen = 0;
+}
+$lootAnim = loot_anim_aktiv() ? 1 : 0;
+?>
+<script>
+window.LOOT_ANIM = <?= $lootAnim ?>;
+</script>
+<?php if ($umfrageZeigen): ?>
+<div id="umfrage-overlay" class="umfrage-overlay" hidden>
+    <div class="umfrage-box">
+        <h3>⚡ Schnelle Fragen</h3>
+        <p class="muted">Hilf uns, die Party besser zu machen – jede Frage nur einmal, alles anonym ausgewertet.</p>
+        <div id="umfrage-fragen"></div>
+        <div style="display:flex;gap:10px;margin-top:14px">
+            <button class="btn" id="umfrage-send">Absenden</button>
+            <button class="btn ghost" id="umfrage-skip">Später</button>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    var ov = document.getElementById('umfrage-overlay');
+    if (!ov) return;
+    fetch('<?= $base ?>api_umfrage.php?action=holen', { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+            if (!j || !j.ok || !j.zeigen || !j.fragen.length) return;
+            var holder = document.getElementById('umfrage-fragen');
+            holder.innerHTML = '';
+            j.fragen.forEach(function (f) {
+                var div = document.createElement('div');
+                div.className = 'umfrage-frage';
+                div.dataset.frage = f.id;
+                var label = document.createElement('label');
+                label.textContent = f.frage;
+                div.appendChild(label);
+                if (f.typ === 'auswahl' && f.optionen.length) {
+                    var sel = document.createElement('select');
+                    sel.className = 'umfrage-feld';
+                    var opt0 = document.createElement('option');
+                    opt0.value = ''; opt0.textContent = '– bitte wählen –';
+                    sel.appendChild(opt0);
+                    f.optionen.forEach(function (o) {
+                        var opt = document.createElement('option');
+                        opt.value = o; opt.textContent = o;
+                        sel.appendChild(opt);
+                    });
+                    div.appendChild(sel);
+                } else {
+                    var inp = document.createElement('input');
+                    inp.type = 'text';
+                    inp.className = 'umfrage-feld';
+                    inp.maxLength = 200;
+                    inp.placeholder = 'Deine Antwort …';
+                    div.appendChild(inp);
+                }
+                holder.appendChild(div);
+            });
+            ov.hidden = false;
+        })
+        .catch(function () {});
+    document.getElementById('umfrage-skip').addEventListener('click', function () { ov.hidden = true; });
+    document.getElementById('umfrage-send').addEventListener('click', function () {
+        var daten = [];
+        ov.querySelectorAll('.umfrage-frage').forEach(function (div) {
+            var feld = div.querySelector('.umfrage-feld');
+            var wert = (feld.value || '').trim();
+            if (wert !== '') daten.push({ frage: parseInt(div.dataset.frage, 10), antwort: wert });
+        });
+        if (!daten.length) { ov.hidden = true; return; }
+        var fd = new FormData();
+        fd.set('action', 'antworten');
+        fd.set('daten', JSON.stringify(daten));
+        fetch('<?= $base ?>api_umfrage.php', { method: 'POST', body: fd })
+            .then(function () { ov.hidden = true; })
+            .catch(function () { ov.hidden = true; });
+    });
+})();
+</script>
+<?php endif; ?>
 <?php if ($flash): ?>
     <div class="flash <?= h($flash['type']) ?>"><?= h($flash['msg']) ?></div>
 <?php endif; ?>

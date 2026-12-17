@@ -14,9 +14,18 @@
         var s = sek % 60;
         return (m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ':' + (s < 10 ? '0' : '') + s);
     }
+    function euroKlasse(wertText) {
+        var m = String(wertText || '').match(/(\d+)(?:,\d+)?/);
+        if (!m) return '';
+        var v = parseInt(m[1], 10);
+        if (v >= 50) return ' euro-50';
+        if (v >= 20) return ' euro-20';
+        if (v >= 10) return ' euro-10';
+        return '';
+    }
     function scheinEl(g) {
         var el = document.createElement('div');
-        el.className = 'geldschein dock-schein';
+        el.className = 'geldschein dock-schein' + euroKlasse(g.wert_text);
         var kritisch = g.rest_sek <= 600;
         el.innerHTML = '<span class="schein-wert">' + g.wert_text + '</span>' +
             '<span class="schein-titel">' + g.titel.replace(/[<>&]/g, '') + '</span>' +
@@ -25,6 +34,13 @@
                 : '<span class="schein-uhr">🕒 ' + g.laeuft_ab.substring(11, 16) + '</span>');
         el.title = g.titel + ' – gültig noch ' + fmtRest(g.rest_sek) + ' – zum Einlösen antippen';
         if (g.rest_sek <= 0) el.classList.add('verfallen');
+        if (window.LOOT_ANIM) {
+            el.classList.add('loot');
+            el.addEventListener('click', function aufheben() {
+                el.classList.remove('loot');
+                el.removeEventListener('click', aufheben);
+            });
+        }
         makeDraggable(el);
         el.addEventListener('click', function (e) {
             if (el._dragged) return;

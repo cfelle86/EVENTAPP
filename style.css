@@ -1359,17 +1359,20 @@ textarea#herz-text {
 
 /* ===== Geldschein (Design gruen wie Vorlage) ===== */
 .geldschein {
+    --c1: #35895a;
+    --c2: #174e2f;
+    --bd: #b6e2c3;
     position: relative;
-    width: 150px;
-    height: 66px;
+    width: 176px;
+    height: 80px;
     background:
         linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0) 22%, rgba(0,0,0,0) 72%, rgba(0,0,0,.26)),
         radial-gradient(ellipse at 72% 22%, rgba(255,255,255,.14), transparent 45%),
         radial-gradient(ellipse at 18% 82%, rgba(0,0,0,.16), transparent 40%),
         repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 1px, transparent 1px 5px),
         repeating-linear-gradient(0deg, rgba(0,0,0,.05) 0 1px, transparent 1px 7px),
-        linear-gradient(135deg, #35895a, #2a7449 45%, #20603c 75%, #174e2f);
-    border: 2px solid #b6e2c3;
+        linear-gradient(135deg, var(--c1), var(--c1) 45%, var(--c2) 75%, var(--c2));
+    border: 2px solid var(--bd);
     border-radius: 6px;
     box-shadow:
         0 6px 14px rgba(0, 0, 0, .55),
@@ -1417,9 +1420,12 @@ textarea#herz-text {
     position: relative;
     text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
 }
-.schein-wert { font-size: 17px; font-weight: 800; letter-spacing: .5px; }
+.geldschein.euro-10 { --c1: #a8564a; --c2: #6e2f26; --bd: #e2b3aa; }
+.geldschein.euro-20 { --c1: #3f6fb5; --c2: #24406e; --bd: #aecbea; }
+.geldschein.euro-50 { --c1: #c07a2d; --c2: #7c4a12; --bd: #eecb96; }
+.schein-wert { font-size: 20px; font-weight: 800; letter-spacing: .5px; }
 .schein-titel, .schein-uhr, .schein-countdown {
-    font-size: 9px;
+    font-size: 10px;
     opacity: .85;
     max-width: 90%;
     white-space: nowrap;
@@ -1626,3 +1632,101 @@ textarea[name="bot_saetze"], textarea[name="startfragen"], textarea[name="nachfr
 .rad-qr-karte .qrbox { margin: 12px auto; background: #fff; padding: 10px; border-radius: 10px; display: inline-block; }
 .rad-ladehinweis { position: absolute; text-align: center; font-size: 15px; padding: 20px; line-height: 1.6; }
 .rad-bereich { position: relative; }
+
+
+/* ===== Ticket (Freikarte) ===== */
+.ticket-schein {
+    position: relative;
+    width: 190px;
+    height: 84px;
+    background:
+        radial-gradient(circle 10px at 0 50%, rgba(0,0,0,0) 96%, #f8efdb 100%) left center / 50.5% 100% no-repeat,
+        radial-gradient(circle 10px at 100% 50%, rgba(0,0,0,0) 96%, #f1e4c0 100%) right center / 50.5% 100% no-repeat,
+        linear-gradient(160deg, #fdf8e6, #f6ebcd 55%, #ecdcb2);
+    border: 2px solid #b08a3e;
+    border-radius: 8px;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, .55), inset 0 2px 3px rgba(255, 255, 255, .6);
+    color: #4a3512;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    cursor: pointer;
+}
+.ticket-schein::before {
+    content: '';
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 22px;
+    border-top: 2px dashed rgba(138, 109, 59, .55);
+}
+.ticket-kopf {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #8a6d3b;
+}
+.ticket-schein > .schein-titel {
+    font-size: 11px;
+    font-weight: 700;
+    max-width: 90%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.ticket-fuss {
+    font-size: 9px;
+    color: #8a6d3b;
+}
+
+/* ===== Loot-Animation (Gewinn frisch) ===== */
+.loot {
+    animation: loot-float 1.6s ease-in-out infinite, loot-glow 1.6s ease-in-out infinite;
+}
+@keyframes loot-float {
+    0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+    50% { transform: translateY(-7px) rotate(1.5deg); }
+}
+@keyframes loot-glow {
+    0%, 100% { box-shadow: 0 6px 14px rgba(0,0,0,.55), 0 0 6px rgba(255, 215, 0, .25); }
+    50% { box-shadow: 0 10px 22px rgba(0,0,0,.55), 0 0 20px 5px rgba(255, 215, 0, .6); }
+}
+
+/* ===== Umfrage-Popup ===== */
+.umfrage-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+}
+.umfrage-box {
+    background: #151a23;
+    border: 1px solid #2a3140;
+    border-radius: 14px;
+    padding: 20px 24px;
+    max-width: 420px;
+    width: 92%;
+    max-height: 85vh;
+    overflow: auto;
+}
+.umfrage-frage {
+    margin: 12px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.umfrage-frage label { font-weight: 700; }
+.umfrage-feld {
+    background: #0d1117;
+    border: 1px solid #3a4356;
+    border-radius: 8px;
+    color: #e6e9ef;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 14px;
+}

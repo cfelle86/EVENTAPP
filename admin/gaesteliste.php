@@ -36,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         set_setting('rad_joker_max', (string)max(1, (int)($_POST['joker_max'] ?? 3)));
         set_setting('rad_event_id', (string)max(0, (int)($_POST['event_id'] ?? 0)));
         set_setting('rad_gueltigkeit_tage', (string)max(1, (int)($_POST['gueltigkeit_tage'] ?? 30)));
+        set_setting('loot_anim', isset($_POST['loot_anim']) ? '1' : '0');
         if (!empty($_POST['ajax'])) {
             header('Content-Type: application/json');
             echo json_encode(['ok' => true]);
@@ -122,6 +123,7 @@ include __DIR__ . '/header.php';
     <form method="post" class="grid-form" id="rad-einstellungen">
         <input type="hidden" name="action" value="save">
         <label class="check"><input type="checkbox" name="aktiv"<?= $S['aktiv'] ? ' checked' : '' ?>> Glücksrad aktiv (Kachel sichtbar)</label>
+        <label class="check"><input type="checkbox" name="loot_anim"<?= loot_anim_aktiv() ? ' checked' : '' ?>> Gewinn-Animation (Schein/Ticket schwebt & leuchtet bis zum Antippen)</label>
         <label>Kugellager-Widerstand (0,2–3,0 – höher = Rad steht schneller still): <input name="widerstand" type="number" step="0.05" min="0.2" max="3" value="<?= $S['widerstand'] ?>"></label>
         <label>Standard Laufzeit-Faktor (0,5–3,0): <input name="laufzeit" type="number" step="0.1" min="0.5" max="3" value="<?= $S['laufzeit'] ?>"></label>
         <label>Standard Zug-Intensität (0–2): <input name="empfindlichkeit" type="number" step="0.1" min="0" max="2" value="<?= $S['empfindlichkeit'] ?>"></label>

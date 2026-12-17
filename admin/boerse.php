@@ -60,6 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $zf = (int)($_POST['zeitfenster'] ?? 30);
         set_setting('boerse_beamer_zeitfenster', (string)(in_array($zf, [15, 30, 45, 60], true) ? $zf : 30));
         set_setting('boerse_beamer_prozent', isset($_POST['prozent']) ? '1' : '0');
+        set_setting('boerse_beamer_badge_alpha', (string)max(0, min(100, (int)($_POST['badge_alpha'] ?? 100))));
         set_setting('boerse_beamer_chart_typ', ($_POST['chart_typ'] ?? 'linie') === 'kerzen' ? 'kerzen' : 'linie');
         set_setting('boerse_beamer_kerzen', (string)max(8, min(40, (int)($_POST['kerzen'] ?? 15))));
         set_setting('boerse_beamer_badge', isset($_POST['badge']) ? '1' : '0');
@@ -221,6 +222,7 @@ include __DIR__ . '/../header.php';
                 </select>
             </label>
             <label class="check"><input type="checkbox" name="badge"<?= $D['badge'] ? ' checked' : '' ?>> Preis-Badge an der Linienspitze</label>
+            <label>Badge-Deckkraft (%) <input type="number" min="0" max="100" name="badge_alpha" value="<?= (int)$D['badge_alpha'] ?>"></label>
             <label>Beschriftungsfarbe <input type="color" name="boerse_beamer_textfarbe" value="<?= h($D['textfarbe']) ?>" style="width:50px;padding:0"></label>
             <label>Achsenfarbe <input type="color" name="boerse_beamer_achsenfarbe" value="<?= h($D['achsenfarbe']) ?>" style="width:50px;padding:0"></label>
             <label>Zeit-Labels <select name="label">
