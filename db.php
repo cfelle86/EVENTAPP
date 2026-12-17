@@ -60,6 +60,9 @@ function ensure_columns(PDO $pdo): void
         ['boerse_drinks', 'crash_start', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
         ['boerse_drinks', 'crash_start_kurs', DB_DRIVER === 'mysql' ? 'DOUBLE DEFAULT NULL' : 'REAL DEFAULT NULL'],
         ['boerse_drinks', 'crash_ziel', DB_DRIVER === 'mysql' ? 'DOUBLE DEFAULT NULL' : 'REAL DEFAULT NULL'],
+        ['boerse_drinks', 'crash_ts', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
+        ['boerse_drinks', 'session_tief', DB_DRIVER === 'mysql' ? 'DOUBLE DEFAULT NULL' : 'REAL DEFAULT NULL'],
+        ['boerse_drinks', 'erholung_ts', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
     ];
     foreach ($spalten as [$tabelle, $spalte, $ddl]) {
         if (DB_DRIVER === 'mysql') {
@@ -325,6 +328,9 @@ function sqlite_schema(): array
             crash_start INTEGER DEFAULT NULL,
             crash_start_kurs REAL DEFAULT NULL,
             crash_ziel REAL DEFAULT NULL,
+            crash_ts INTEGER DEFAULT NULL,
+            session_tief REAL DEFAULT NULL,
+            erholung_ts INTEGER DEFAULT NULL,
             aktiv INTEGER NOT NULL DEFAULT 1
         )",
         "CREATE TABLE IF NOT EXISTS boerse_kurse (
@@ -771,6 +777,9 @@ function mysql_schema(): array
             crash_start INT DEFAULT NULL,
             crash_start_kurs DOUBLE DEFAULT NULL,
             crash_ziel DOUBLE DEFAULT NULL,
+            crash_ts INT DEFAULT NULL,
+            session_tief DOUBLE DEFAULT NULL,
+            erholung_ts INT DEFAULT NULL,
             aktiv TINYINT NOT NULL DEFAULT 1
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "CREATE TABLE IF NOT EXISTS boerse_kurse (

@@ -44,6 +44,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         set_setting('boerse_crash_chance', (string)max(1, min(100, (int)($_POST['crash_chance'] ?? 12))));
         set_setting('boerse_max_faktor', (string)max(1.2, min(10, (float)($_POST['max_faktor'] ?? 2.5))));
         set_setting('boerse_erholung_ab', (string)max(0, min(90, (int)($_POST['erholung_ab'] ?? 15))));
+        set_setting('boerse_modus', ($_POST['modus'] ?? 'klassisch') === 'abendzyklus' ? 'abendzyklus' : 'klassisch');
+        set_setting('boerse_zyklus_start', preg_match('/^\d{1,2}:\d{2}$/', trim((string)($_POST['zyklus_start'] ?? '20:00'))) ? trim((string)$_POST['zyklus_start']) : '20:00');
+        set_setting('boerse_anstieg', (string)max(0, min(50, (float)($_POST['anstieg'] ?? 8))));
+        set_setting('boerse_kauf_impact', (string)max(0, min(10, (float)($_POST['kauf_impact'] ?? 2))));
+        set_setting('boerse_crash_min', (string)max(10, min(240, (int)($_POST['crash_min'] ?? 60))));
+        set_setting('boerse_versatz', (string)max(0, min(60, (int)($_POST['versatz'] ?? 10))));
+        set_setting('boerse_tief_staffel', (string)max(0, min(20, (float)($_POST['tief_staffel'] ?? 2))));
+        set_setting('boerse_ueberhitz', (string)max(1.05, min(3, (float)($_POST['ueberhitz'] ?? 1.25))));
+        set_setting('boerse_ueberhitz_chance', (string)max(1, min(100, (int)($_POST['ueberhitz_chance'] ?? 25))));
         set_flash('Börsen-Einstellungen gespeichert.');
     } elseif ($action === 'save_beamer') {
         $zt = trim((string)($_POST['titel'] ?? ''));
@@ -174,6 +183,18 @@ include __DIR__ . '/../header.php';
             <label>Crash-Faktor (0.65 = −35 %) <input type="number" step="0.05" min="0.2" max="0.99" name="crash_faktor" value="<?= h((string)$S['crash_faktor']) ?>"></label>
             <label>Maximal-Faktor über Basis <input type="number" step="0.1" min="1.2" max="10" name="max_faktor" value="<?= h((string)$S['max_faktor']) ?>"></label>
             <label>Erholung ab (% unter Basis) <input type="number" step="1" min="0" max="90" name="erholung_ab" value="<?= (int)boerse_setting('boerse_erholung_ab', 15) ?>"></label>
+            <label>Modus <select name="modus">
+                <option value="klassisch"<?= $S['modus'] === 'klassisch' ? ' selected' : '' ?>>Klassisch (Zufalls-Crashs)</option>
+                <option value="abendzyklus"<?= $S['modus'] === 'abendzyklus' ? ' selected' : '' ?>>Abendzyklus (steigend, planmäßige Crashs)</option>
+            </select></label>
+            <label>Event-Start (HH:MM) <input type="text" name="zyklus_start" value="<?= h($S['zyklus_start']) ?>" maxlength="5" style="width:70px"></label>
+            <label>Abend-Anstieg (%/h) <input type="number" step="0.5" min="0" max="50" name="anstieg" value="<?= h((string)$S['anstieg']) ?>"></label>
+            <label>Kauf-Impact (% pro Kauf) <input type="number" step="0.1" min="0" max="10" name="kauf_impact" value="<?= h((string)$S['kauf_impact']) ?>"></label>
+            <label>Crash-Abstand (Min.) <input type="number" min="10" max="240" name="crash_min" value="<?= (int)$S['crash_min'] ?>"></label>
+            <label>Versatz je Getränk (Min.) <input type="number" min="0" max="60" name="versatz" value="<?= (int)$S['versatz'] ?>"></label>
+            <label>Tief-Staffelung (% pro Crash) <input type="number" step="0.5" min="0" max="20" name="tief_staffel" value="<?= h((string)$S['tief_staffel']) ?>"></label>
+            <label>Überhitzt ab (Faktor über Linie) <input type="number" step="0.05" min="1.05" max="3" name="ueberhitz" value="<?= h((string)$S['ueberhitz']) ?>"></label>
+            <label>Überhitz-Crash-Chance % <input type="number" min="1" max="100" name="ueberhitz_chance" value="<?= (int)$S['ueberhitz_chance'] ?>"></label>
         </div>
         <button class="btn" type="submit">Speichern</button>
     </form>
