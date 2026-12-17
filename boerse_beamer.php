@@ -3,31 +3,31 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>📈 Börsencrash – Beamer</title>
+<title>📈 Börsencrash – Live</title>
 <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; overflow: hidden; }
     body {
-        background: #0d1117; color: #e6e9ef;
+        background: #000; color: #e6e9ef;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
         display: flex; flex-direction: column;
     }
     header {
         display: flex; align-items: center; gap: 10px;
         height: 52px; padding: 0 16px; flex: 0 0 auto;
-        background: #151a23; border-bottom: 1px solid #2a3140;
+        background: #000; border-bottom: 1px solid #222;
     }
     header h1 { font-size: 18px; margin: 0; flex: 1; }
     #uhrzeit { font-size: 16px; color: #9aa3b2; font-variant-numeric: tabular-nums; margin-right: 8px; }
     .btn {
         padding: 5px 10px; border-radius: 8px; border: 1px solid #3a4356;
-        background: #1f2430; color: #cdd3de; font-size: 13px; cursor: pointer;
+        background: #0a0a0a; color: #cdd3de; font-size: 13px; cursor: pointer;
     }
     .btn:hover { filter: brightness(1.15); }
     .btn.aktiv { background: #1f6feb; border-color: #1f6feb; color: #fff; }
     #grid {
         flex: 1 1 auto; display: grid; gap: 12px; padding: 12px;
-        min-height: 0; overflow: visible;
+        min-height: 0; overflow: visible; background: #000;
     }
     #grid.l1 { grid-template-columns: 1fr; grid-template-rows: 1fr; }
     #grid.l2 { grid-template-columns: repeat(2, 1fr); grid-template-rows: 1fr; }
@@ -35,15 +35,19 @@
     #grid.l8 { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); }
     .tile {
         position: relative; display: flex; flex-direction: column;
-        background: #151a23; border: 1px solid #2a3140; border-radius: 14px;
+        background: #000; border: 1px solid #262c38; border-radius: 14px;
         padding: 10px 14px; min-height: 0; min-width: 0; overflow: visible;
         cursor: grab;
     }
     .tile.dragover { border-color: #1f6feb; }
     .tile.versteckt { display: none; }
-    .kopf { display: flex; align-items: baseline; gap: 12px; flex: 0 0 auto; padding: 2px 4px 6px; }
+    .kopf { display: flex; align-items: baseline; gap: 12px; flex: 0 0 auto; padding: 2px 4px 6px; flex-wrap: wrap; }
     .kopf .titel { color: var(--textfarbe, #e6e9ef); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .kopf .preis { color: var(--textfarbe, #e6e9ef); font-weight: 700; font-variant-numeric: tabular-nums; }
+    .kopf .pct { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .kopf .pct.up { color: #4caf50; }
+    .kopf .pct.down { color: #e53935; }
+    .kopf .pct.flat { color: #9aa3b2; }
     .kopf .delta { font-weight: 700; font-variant-numeric: tabular-nums; border-radius: 6px; padding: 1px 8px; }
     .kopf .delta.up { color: #4caf50; }
     .kopf .delta.down { color: #e53935; }
@@ -74,7 +78,7 @@
 </head>
 <body>
 <header>
-    <h1>📈 Börsencrash – Live</h1>
+    <h1 id="haupttitel">📈 Börsencrash – Live</h1>
     <span id="uhrzeit">--:--:--</span>
     <button class="btn" data-lay="1">1</button>
     <button class="btn" data-lay="2">2</button>
@@ -93,7 +97,7 @@
     var D = null;
     var drinks = [];
     var tiles = {};
-    var letzteKurse = {};
+    var letzteAnim = {};
     var layout = localStorage.getItem('boerse_beamer_layout') || '4';
     var slideshow = localStorage.getItem('boerse_beamer_slide') === '1';
     var slideIdx = 0;
@@ -105,6 +109,10 @@
     var btnSlide = document.getElementById('btn-slide');
 
     function fmt(v) { return Number(v).toFixed(2).replace('.', ',') + ' €'; }
+    function fmtPct(v) {
+        var s = v > 0 ? '+' : (v < 0 ? '−' : '±');
+        return s + Math.abs(v).toFixed(1).replace('.', ',') + ' %';
+    }
     function uhr(t) {
         var d = new Date(t * 1000);
         return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
@@ -145,9 +153,11 @@
         titel.className = 'titel';
         var preis = document.createElement('span');
         preis.className = 'preis';
+        var pct = document.createElement('span');
+        pct.className = 'pct flat';
         var delta = document.createElement('span');
         delta.className = 'delta flat';
-        kopf.appendChild(titel); kopf.appendChild(preis); kopf.appendChild(delta);
+        kopf.appendChild(titel); kopf.appendChild(preis); kopf.appendChild(pct); kopf.appendChild(delta);
         var canvas = document.createElement('canvas');
         var bCrash = document.createElement('div');
         bCrash.className = 'banner crash';
@@ -156,7 +166,7 @@
         bWarn.className = 'banner warn';
         bWarn.textContent = '⚠️ überhitzt';
         tile.appendChild(kopf); tile.appendChild(canvas); tile.appendChild(bCrash); tile.appendChild(bWarn);
-        tile._titel = titel; tile._preis = preis; tile._delta = delta; tile._canvas = canvas;
+        tile._titel = titel; tile._preis = preis; tile._pct = pct; tile._delta = delta; tile._canvas = canvas;
 
         tile.addEventListener('dragstart', function (e) {
             e.dataTransfer.setData('text/plain', String(d.id));
@@ -185,21 +195,46 @@
         if (d.diff > 0.004) { cls += 'up'; el.textContent = '▲ +' + fmt(d.diff); }
         else if (d.diff < -0.004) { cls += 'down'; el.textContent = '▼ ' + fmt(d.diff); }
         else { cls += 'flat'; el.textContent = '● ±0,00'; }
-        var alt = letzteKurse[d.id];
-        var flashMs = (D && D.flash_sek ? D.flash_sek : 5) * 1000;
-        if (alt !== undefined && Math.abs(d.kurs - alt) >= 0.005 && D && D.flash_sek > 0) {
-            var flashCls = d.kurs > alt ? 'flash-up' : 'flash-down';
-            cls += ' ' + flashCls;
-            el.style.setProperty('--flash', D.flash_sek + 's');
-            (function (el2) {
-                setTimeout(function () { el2.classList.remove('flash-up', 'flash-down'); }, flashMs + 60);
-            })(el);
+
+        var pct = tile._pct;
+        var pcls = 'pct ';
+        if (D && D.prozent && d.start_kurs) {
+            var p = (d.anim - d.start_kurs) / d.start_kurs * 100;
+            if (p > 0.05) { pcls += 'up'; pct.textContent = fmtPct(p); }
+            else if (p < -0.05) { pcls += 'down'; pct.textContent = fmtPct(p); }
+            else { pcls += 'flat'; pct.textContent = fmtPct(0); }
+            pct.style.display = '';
+        } else {
+            pcls += 'flat';
+            pct.style.display = 'none';
         }
-        letzteKurse[d.id] = d.kurs;
+        pct.className = pcls;
+        pct.style.fontSize = px(D.px_prozent, fFaktor(tile.clientHeight)) + 'px';
+
+        var flashMs = (D && D.flash_sek ? D.flash_sek : 5) * 1000;
+        var alt = letzteAnim[d.id];
+        if (alt !== undefined && D && D.flash_sek > 0 && Math.abs(d.anim - alt) >= 0.005) {
+            el.classList.remove('flash-up', 'flash-down');
+            void el.offsetWidth;
+            el.classList.add(d.anim > alt ? 'flash-up' : 'flash-down');
+            el.style.setProperty('--flash', D.flash_sek + 's');
+            setTimeout(function () { el.classList.remove('flash-up', 'flash-down'); }, flashMs + 60);
+        }
+        letzteAnim[d.id] = d.anim;
         el.className = cls;
+        el.style.fontSize = px(D.px_delta, fFaktor(tile.clientHeight)) + 'px';
     }
 
     function px(v, f) { return Math.max(7, Math.round(v * f)); }
+    function fFaktor(h) { return Math.min(2, Math.max(0.5, h / 500)); }
+
+    function rasterStep(span) {
+        var steps = [0.1, 0.2, 0.5, 1, 2, 5, 10];
+        for (var i = 0; i < steps.length; i++) {
+            if (span / steps[i] <= 7) return steps[i];
+        }
+        return 10;
+    }
 
     function zeichne(d, tile) {
         var canvas = tile._canvas;
@@ -213,8 +248,8 @@
         var ctx = canvas.getContext('2d');
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, cw, ch);
-        var punkte = d.punkte || [];
-        if (punkte.length < 2) {
+        var kerzen = d.kerzen || [];
+        if (kerzen.length < 2) {
             ctx.fillStyle = D.achsenfarbe;
             ctx.font = '600 ' + px(D.px_y, fFaktor(ch)) + 'px sans-serif';
             ctx.textAlign = 'center';
@@ -230,28 +265,26 @@
         var plotW = cw - padL - padR, plotH = ch - padT - padB;
         if (plotW < 30 || plotH < 30) return;
 
-        var kerzen = baueKerzen(d, punkte);
+        var fenster = (window._fenster || 30);
+        var minStart = kerzen[kerzen.length - 1].t;
+        var t0 = minStart - (fenster - 1) * 60;
+        var t1 = minStart + 60;
+
         var lo = Infinity, hi = -Infinity;
-        if (D.chart_typ === 'kerzen') {
-            kerzen.forEach(function (k) { lo = Math.min(lo, k.l); hi = Math.max(hi, k.h); });
-        } else {
-            punkte.forEach(function (p) { lo = Math.min(lo, p.k); hi = Math.max(hi, p.k); });
-        }
-        lo = Math.min(lo, d.basis, d.min);
-        hi = Math.max(hi, d.basis);
+        kerzen.forEach(function (k) { lo = Math.min(lo, k.l); hi = Math.max(hi, k.h); });
+        lo = Math.min(lo, d.kurs, d.anim);
+        hi = Math.max(hi, d.kurs, d.anim, d.basis);
         var padY = (hi - lo) * 0.1 || 0.2;
-        lo = Math.max(d.min, lo - padY);
+        lo = Math.max(0, lo - padY);
         hi = hi + padY;
-        var t0 = punkte[0].t, t1 = punkte[punkte.length - 1].t;
-        var spanT = Math.max(1, t1 - t0);
+        var step = rasterStep(hi - lo);
         function yW(v) { return padT + (hi - v) / (hi - lo) * plotH; }
-        function xT(t) { return padL + (t - t0) / spanT * plotW; }
+        function xT(t) { return padL + (t - t0) / (t1 - t0) * plotW; }
 
         ctx.font = '600 ' + px(D.px_y, f) + 'px sans-serif';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        for (var i = 0; i <= 4; i++) {
-            var v = lo + (hi - lo) * i / 4;
+        for (var v = Math.ceil(lo / step) * step; v <= hi; v += step) {
             var yy = yW(v);
             ctx.strokeStyle = hexA(D.achsenfarbe, 0.18);
             ctx.lineWidth = 1;
@@ -261,13 +294,13 @@
         }
 
         var minLabel = D.label_min === 'auto'
-            ? (spanT <= 600 ? 1 : (spanT <= 1800 ? 5 : 15))
+            ? (fenster <= 15 ? 1 : 5)
             : parseInt(D.label_min, 10);
-        var step = minLabel * 60;
+        var stepT = minLabel * 60;
         ctx.font = '600 ' + px(D.px_x, f) + 'px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'top';
-        for (var tt = Math.ceil(t0 / step) * step; tt <= t1; tt += step) {
+        for (var tt = Math.ceil(t0 / stepT) * stepT; tt <= t1; tt += stepT) {
             var xx = xT(tt);
             ctx.strokeStyle = hexA(D.achsenfarbe, 0.12);
             ctx.beginPath(); ctx.moveTo(xx, padT); ctx.lineTo(xx, ch - padB); ctx.stroke();
@@ -282,23 +315,33 @@
         ctx.beginPath(); ctx.moveTo(padL, yB); ctx.lineTo(cw - padR, yB); ctx.stroke();
         ctx.setLineDash([]);
 
+        var tipX = xT(minStart + 60), tipY = yW(d.anim);
+
         if (D.chart_typ === 'kerzen') {
             var bw = Math.max(3, plotW / kerzen.length * 0.62);
             kerzen.forEach(function (k) {
-                var xc = xT((k.t0 + k.t1) / 2);
-                var farbe = k.c >= k.o ? '#4caf50' : '#e53935';
+                var xc = xT(k.t + 30);
+                var istLive = k.t === minStart;
+                var c = istLive ? d.anim : k.c;
+                var farbe = c >= k.o ? '#4caf50' : '#e53935';
                 ctx.strokeStyle = farbe;
                 ctx.lineWidth = Math.max(1, bw * 0.14);
-                if (k.crash) { ctx.shadowColor = '#ff1744'; ctx.shadowBlur = 12; }
+                if (k.e === 'CRASH') { ctx.shadowColor = '#ff1744'; ctx.shadowBlur = 12; }
                 ctx.beginPath(); ctx.moveTo(xc, yW(k.h)); ctx.lineTo(xc, yW(k.l)); ctx.stroke();
                 ctx.shadowBlur = 0;
-                var yO = yW(k.o), yC = yW(k.c);
+                var yO = yW(k.o), yC = yW(c);
                 ctx.fillStyle = farbe;
                 ctx.fillRect(xc - bw / 2, Math.min(yO, yC), bw, Math.max(2, Math.abs(yC - yO)));
-                if (k.crash) {
+                if (k.e === 'CRASH') {
+                    ctx.fillStyle = '#ff1744';
                     ctx.font = px(D.px_badge, f) * 0.8 + 'px sans-serif';
                     ctx.textAlign = 'center';
-                    ctx.fillText('💥', xc, Math.min(padT + 2, yW(k.h) - 14));
+                    ctx.fillText('💥', xc, Math.max(padT, yW(k.h) - 14));
+                } else if (k.e === 'ERHOLUNG') {
+                    ctx.fillStyle = '#4caf50';
+                    ctx.font = px(D.px_badge, f) * 0.8 + 'px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('📈', xc, Math.max(padT, yW(k.h) - 14));
                 }
             });
         } else {
@@ -306,22 +349,27 @@
             ctx.lineWidth = 2.5;
             ctx.lineJoin = 'round';
             ctx.beginPath();
-            punkte.forEach(function (p, i) {
-                if (i === 0) ctx.moveTo(xT(p.t), yW(p.k));
-                else ctx.lineTo(xT(p.t), yW(p.k));
+            kerzen.forEach(function (k, i) {
+                var xp = i === kerzen.length - 1 ? tipX : xT(k.t + 60);
+                var yp = yW(i === kerzen.length - 1 ? d.anim : k.c);
+                if (i === 0) ctx.moveTo(xp, yp);
+                else ctx.lineTo(xp, yp);
             });
             ctx.stroke();
+            ctx.lineTo(tipX, ch - padB);
+            ctx.lineTo(xT(kerzen[0].t), ch - padB);
+            ctx.closePath();
             var grad = ctx.createLinearGradient(0, padT, 0, ch - padB);
             grad.addColorStop(0, hexA(D.textfarbe, 0.14));
             grad.addColorStop(1, hexA(D.textfarbe, 0));
-            ctx.lineTo(xT(t1), ch - padB);
-            ctx.lineTo(xT(t0), ch - padB);
-            ctx.closePath();
             ctx.fillStyle = grad;
             ctx.fill();
-            punkte.forEach(function (p) {
-                var xp = xT(p.t), yp = yW(p.k);
-                if (p.e === 'CRASH') {
+
+            kerzen.forEach(function (k, i) {
+                if (k.e !== 'CRASH' && k.e !== 'ERHOLUNG') return;
+                var xp = i === kerzen.length - 1 ? tipX : xT(k.t + 60);
+                var yp = yW(i === kerzen.length - 1 ? d.anim : k.c);
+                if (k.e === 'CRASH') {
                     ctx.strokeStyle = hexA('#e53935', 0.6);
                     ctx.setLineDash([4, 4]);
                     ctx.lineWidth = 1.5;
@@ -332,24 +380,24 @@
                     ctx.font = px(D.px_badge, f) * 0.8 + 'px sans-serif';
                     ctx.textAlign = 'center';
                     ctx.fillText('💥', xp, Math.max(padT, yp - 16));
-                } else if (p.e === 'KAUF') {
-                    ctx.fillStyle = '#ffb300';
-                    ctx.beginPath(); ctx.arc(xp, yp, 2.8, 0, 2 * Math.PI); ctx.fill();
+                } else {
+                    ctx.fillStyle = '#4caf50';
+                    ctx.beginPath(); ctx.arc(xp, yp, 4, 0, 2 * Math.PI); ctx.fill();
+                    ctx.font = px(D.px_badge, f) * 0.8 + 'px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('📈', xp, Math.max(padT, yp - 16));
                 }
             });
         }
 
         if (D.badge) {
-            var letzte = D.chart_typ === 'kerzen' && kerzen.length ? kerzen[kerzen.length - 1].c : punkte[punkte.length - 1].k;
-            var xp2 = D.chart_typ === 'kerzen' ? xT((kerzen[kerzen.length - 1].t0 + kerzen[kerzen.length - 1].t1) / 2) : xT(t1);
-            var yp2 = yW(letzte);
-            var txt = fmt(letzte);
+            var txt = fmt(d.kurs);
             var fs = px(D.px_badge, f);
             ctx.font = '700 ' + fs + 'px sans-serif';
             var tw = ctx.measureText(txt).width + 14;
             var th = fs + 8;
-            var bx2 = Math.min(cw - tw - 2, Math.max(padL, xp2 - tw / 2));
-            var by2 = Math.min(ch - th - 2, Math.max(2, yp2 - th / 2));
+            var bx2 = Math.min(cw - tw - 2, Math.max(padL, tipX - tw / 2));
+            var by2 = Math.min(ch - th - 2, Math.max(2, tipY - th / 2));
             var bg = d.diff > 0.004 ? '#2e7d32' : (d.diff < -0.004 ? '#c62828' : '#455a64');
             var r = th / 2;
             ctx.beginPath();
@@ -366,28 +414,6 @@
             ctx.textBaseline = 'middle';
             ctx.fillText(txt, bx2 + tw / 2, by2 + th / 2 + 1);
         }
-    }
-
-    function baueKerzen(d, punkte) {
-        var n = Math.max(2, Math.min(D.kerzen, punkte.length));
-        var size = Math.ceil(punkte.length / n);
-        var out = [];
-        for (var i = 0; i < punkte.length; i += size) {
-            var chunk = punkte.slice(i, i + size);
-            if (!chunk.length) break;
-            var k = { o: chunk[0].k, c: chunk[chunk.length - 1].k, h: -Infinity, l: Infinity, t0: chunk[0].t, t1: chunk[chunk.length - 1].t, crash: false };
-            chunk.forEach(function (p) {
-                k.h = Math.max(k.h, p.k);
-                k.l = Math.min(k.l, p.k);
-                if (p.e === 'CRASH') k.crash = true;
-            });
-            out.push(k);
-        }
-        return out;
-    }
-
-    function fFaktor(h) {
-        return Math.min(2, Math.max(0.5, h / 500));
     }
 
     function render() {
@@ -408,7 +434,6 @@
             tile._titel.style.fontSize = px(D.px_titel, fFaktor(tile.clientHeight)) + 'px';
             tile._preis.textContent = fmt(d.kurs);
             tile._preis.style.fontSize = px(D.px_preis, fFaktor(tile.clientHeight)) + 'px';
-            tile._delta.style.fontSize = px(D.px_delta, fFaktor(tile.clientHeight)) + 'px';
             setDelta(tile, d);
             zeichne(d, tile);
         });
@@ -422,7 +447,10 @@
             .then(function (j) {
                 if (!j || !j.ok) return;
                 D = j.design;
+                window._fenster = j.fenster || 30;
                 document.documentElement.style.setProperty('--textfarbe', D.textfarbe);
+                document.getElementById('haupttitel').textContent = D.titel;
+                document.title = D.titel;
                 drinks = j.drinks;
                 render();
             })

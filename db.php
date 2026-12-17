@@ -54,6 +54,9 @@ function ensure_columns(PDO $pdo): void
         ['users', 'eingeladen_von', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
         ['users', 'herz_nummer', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
         ['gewinne', 'titel', DB_DRIVER === 'mysql' ? "VARCHAR(160) NOT NULL DEFAULT ''" : "TEXT NOT NULL DEFAULT ''"],
+        ['boerse_drinks', 'raster', DB_DRIVER === 'mysql' ? 'DOUBLE NOT NULL DEFAULT 0.5' : 'REAL NOT NULL DEFAULT 0.5'],
+        ['boerse_drinks', 'anim_kurs', DB_DRIVER === 'mysql' ? 'DOUBLE DEFAULT NULL' : 'REAL DEFAULT NULL'],
+        ['boerse_kurse', 'anim', DB_DRIVER === 'mysql' ? 'DOUBLE DEFAULT NULL' : 'REAL DEFAULT NULL'],
     ];
     foreach ($spalten as [$tabelle, $spalte, $ddl]) {
         if (DB_DRIVER === 'mysql') {
@@ -314,12 +317,15 @@ function sqlite_schema(): array
             basispreis REAL NOT NULL DEFAULT 2.5,
             kurs REAL NOT NULL DEFAULT 2.5,
             min_preis REAL NOT NULL DEFAULT 0.99,
+            raster REAL NOT NULL DEFAULT 0.5,
+            anim_kurs REAL DEFAULT NULL,
             aktiv INTEGER NOT NULL DEFAULT 1
         )",
         "CREATE TABLE IF NOT EXISTS boerse_kurse (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             drink_id INTEGER NOT NULL,
             kurs REAL NOT NULL,
+            anim REAL DEFAULT NULL,
             ereignis TEXT DEFAULT NULL,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
         )",
@@ -754,12 +760,15 @@ function mysql_schema(): array
             basispreis DECIMAL(10,2) NOT NULL DEFAULT 2.5,
             kurs DECIMAL(10,2) NOT NULL DEFAULT 2.5,
             min_preis DECIMAL(10,2) NOT NULL DEFAULT 0.99,
+            raster DOUBLE NOT NULL DEFAULT 0.5,
+            anim_kurs DOUBLE DEFAULT NULL,
             aktiv TINYINT NOT NULL DEFAULT 1
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "CREATE TABLE IF NOT EXISTS boerse_kurse (
             id INT AUTO_INCREMENT PRIMARY KEY,
             drink_id INT NOT NULL,
             kurs DECIMAL(10,2) NOT NULL,
+            anim DOUBLE DEFAULT NULL,
             ereignis VARCHAR(40) DEFAULT NULL,
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",

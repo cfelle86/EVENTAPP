@@ -14,16 +14,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $basis = max(0.5, (float)($_POST['basispreis'] ?? 2.5));
             $minP = max(0.1, (float)($_POST['min_preis'] ?? 0.99));
-            db()->prepare('INSERT INTO boerse_drinks (name, basispreis, kurs, min_preis, aktiv) VALUES (?, ?, ?, ?, 1)')
-                ->execute([$name, $basis, $basis, $minP]);
+            $raster = (float)($_POST['raster'] ?? 0.5);
+            if (!in_array($raster, [0.01, 0.05, 0.1, 0.5], true)) $raster = 0.5;
+            db()->prepare('INSERT INTO boerse_drinks (name, basispreis, kurs, min_preis, raster, aktiv) VALUES (?, ?, ?, ?, ?, 1)')
+                ->execute([$name, $basis, $basis, $minP, $raster]);
             set_flash('Getränk hinzugefügt: ' . $name);
         }
     } elseif ($action === 'update_drink') {
         $id = (int)$_POST['id'];
         $basis = max(0.5, (float)($_POST['basispreis'] ?? 2.5));
         $minP = max(0.1, (float)($_POST['min_preis'] ?? 0.99));
-        db()->prepare('UPDATE boerse_drinks SET name = ?, basispreis = ?, min_preis = ? WHERE id = ?')
-            ->execute([trim($_POST['name'] ?? ''), $basis, $minP, $id]);
+        $raster = (float)($_POST['raster'] ?? 0.5);
+        if (!in_array($raster, [0.01, 0.05, 0.1, 0.5], true)) $raster = 0.5;
+        db()->prepare('UPDATE boerse_drinks SET name = ?, basispreis = ?, min_preis = ?, raster = ? WHERE id = ?')
+            ->execute([trim($_POST['name'] ?? ''), $basis, $minP, $raster, $id]);
         set_flash('Getränk aktualisiert.');
     } elseif ($action === 'toggle_drink') {
         db()->prepare('UPDATE boerse_drinks SET aktiv = 1 - aktiv WHERE id = ?')->execute([(int)$_POST['id']]);
@@ -41,6 +45,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         set_setting('boerse_max_faktor', (string)max(1.2, min(10, (float)($_POST['max_faktor'] ?? 2.5))));
         set_flash('Börsen-Einstellungen gespeichert.');
     } elseif ($action === 'save_beamer') {
+        $zt = trim((string)($_POST['titel'] ?? ''));
+        set_setting('boerse_beamer_titel', $zt !== '' ? $zt : '📈 Börsencrash – Live');
+        $zf = (int)($_POST['zeitfenster'] ?? 30);
+        set_setting('boerse_beamer_zeitfenster', (string)(in_array($zf, [15, 30, 45, 60], true) ? $zf : 30));
+        set_setting('boerse_beamer_prozent', isset($_POST['prozent']) ? '1' : '0');
         set_setting('boerse_beamer_chart_typ', ($_POST['chart_typ'] ?? 'linie') === 'kerzen' ? 'kerzen' : 'linie');
         set_setting('boerse_beamer_kerzen', (string)max(8, min(40, (int)($_POST['kerzen'] ?? 15))));
         set_setting('boerse_beamer_badge', isset($_POST['badge']) ? '1' : '0');
@@ -59,8 +68,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'boerse_beamer_px_titel' => [12, 64, 28],
             'boerse_beamer_px_preis' => [12, 56, 22],
             'boerse_beamer_px_delta' => [10, 48, 18],
+            'boerse_beamer_px_prozent' => [10, 48, 18],
         ] as $pk => $pb) {
             set_setting($pk, (string)max($pb[0], min($pb[1], (int)($_POST[$pk] ?? $pb[2]))));
+        }
+        if (!empty($_POST['ajax'])) {
+            header('Content-Type: application/json');
+            echo json_encode(['ok' => true]);
+            exit;
         }
         set_flash('Beamer-Ansicht gespeichert.');
     } elseif ($action === 'ereignis') {
@@ -70,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             set_flash('Unbekanntes Ereignis.', 'error');
         }
     } elseif ($action === 'reset') {
-        db()->query('UPDATE boerse_drinks SET kurs = basispreis');
+        db()->query('UPDATE boerse_drinks SET kurs = basispreis, anim_kurs = basispreis');
         db()->query('DELETE FROM boerse_kurse');
         set_setting('boerse_letzter_tick', date('Y-m-d H:i:s'));
         set_flash('Kurse zurückgesetzt.');
@@ -105,6 +120,12 @@ include __DIR__ . '/../header.php';
                             <input type="text" name="name" value="<?= h($d['name']) ?>" required maxlength="60" style="width:110px">
                             <input type="number" step="0.1" min="0.5" name="basispreis" value="<?= h((string)(float)$d['basispreis']) ?>" style="width:70px" title="Basispreis">
                             <input type="number" step="0.01" min="0.1" name="min_preis" value="<?= h((string)(float)$d['min_preis']) ?>" style="width:70px" title="Mindestpreis">
+                            <select name="raster" title="Preisraster">
+                                <option value="0.01"<?= (float)$d['raster'] === 0.01 ? ' selected' : '' ?>>1-Cent-Schritte</option>
+                                <option value="0.05"<?= (float)$d['raster'] === 0.05 ? ' selected' : '' ?>>5-Cent-Schritte</option>
+                                <option value="0.1"<?= (float)$d['raster'] === 0.1 ? ' selected' : '' ?>>10-Cent-Schritte</option>
+                                <option value="0.5"<?= (float)$d['raster'] === 0.5 ? ' selected' : '' ?>>50-Cent-Schritte</option>
+                            </select>
                             <button class="btn small" type="submit">Speichern</button>
                         </form>
                     </td>
@@ -128,6 +149,12 @@ include __DIR__ . '/../header.php';
         <label>Name <input type="text" name="name" required maxlength="60"></label>
         <label>Basispreis (€) <input type="number" step="0.1" min="0.5" name="basispreis" value="2.5"></label>
         <label>Mindestpreis (€) <input type="number" step="0.01" min="0.1" name="min_preis" value="0.99"></label>
+        <label>Preisraster <select name="raster">
+            <option value="0.01">1-Cent-Schritte</option>
+            <option value="0.05">5-Cent-Schritte</option>
+            <option value="0.1">10-Cent-Schritte</option>
+            <option value="0.5" selected>50-Cent-Schritte</option>
+        </select></label>
         <button class="btn" type="submit">+ Getränk hinzufügen</button>
     </form>
 </div>
@@ -153,16 +180,23 @@ include __DIR__ . '/../header.php';
 <div class="card">
     <h2>🖥️ Beamer-Ansicht</h2>
     <p class="muted">Beamer-Fenster: <a href="../boerse_beamer.php" target="_blank">boerse_beamer.php</a> (öffentlich, ohne Login · Layout 1/2/4/8, Slideshow, Drag &amp; Drop direkt im Fenster). Schriftgrößen gelten für Full-HD im 4er-Raster und skalieren automatisch mit der Kachelgröße.</p>
-    <form method="post">
+    <form method="post" id="beamer-form">
         <input type="hidden" name="action" value="save_beamer">
         <div class="form-row">
+            <label>Überschrift <input type="text" name="titel" value="<?= h($D['titel']) ?>" maxlength="80" style="width:220px"></label>
+            <label>Zeitfenster X-Achse <select name="zeitfenster">
+                <option value="15"<?= (int)$D['zeitfenster'] === 15 ? ' selected' : '' ?>>15 Minuten</option>
+                <option value="30"<?= (int)$D['zeitfenster'] === 30 ? ' selected' : '' ?>>30 Minuten</option>
+                <option value="45"<?= (int)$D['zeitfenster'] === 45 ? ' selected' : '' ?>>45 Minuten</option>
+                <option value="60"<?= (int)$D['zeitfenster'] === 60 ? ' selected' : '' ?>>60 Minuten</option>
+            </select></label>
+            <label class="check"><input type="checkbox" name="prozent"<?= $D['prozent'] ? ' checked' : '' ?>> Prozentuale Änderung anzeigen</label>
             <label>Chart-Typ
                 <select name="chart_typ">
                     <option value="linie"<?= $D['chart_typ'] === 'linie' ? ' selected' : '' ?>>Linienchart</option>
                     <option value="kerzen"<?= $D['chart_typ'] === 'kerzen' ? ' selected' : '' ?>>Kerzen (grün/rot)</option>
                 </select>
             </label>
-            <label>Kerzen pro Chart <input type="number" min="8" max="40" name="kerzen" value="<?= (int)$D['kerzen'] ?>"></label>
             <label class="check"><input type="checkbox" name="badge"<?= $D['badge'] ? ' checked' : '' ?>> Preis-Badge an der Linienspitze</label>
             <label>Beschriftungsfarbe <input type="color" name="boerse_beamer_textfarbe" value="<?= h($D['textfarbe']) ?>" style="width:50px;padding:0"></label>
             <label>Achsenfarbe <input type="color" name="boerse_beamer_achsenfarbe" value="<?= h($D['achsenfarbe']) ?>" style="width:50px;padding:0"></label>
@@ -184,9 +218,39 @@ include __DIR__ . '/../header.php';
             <label>Schrift Überschrift (px) <input type="number" min="12" max="64" name="boerse_beamer_px_titel" value="<?= (int)$D['px_titel'] ?>"></label>
             <label>Schrift Preis (px) <input type="number" min="12" max="56" name="boerse_beamer_px_preis" value="<?= (int)$D['px_preis'] ?>"></label>
             <label>Schrift Delta ▲ (px) <input type="number" min="10" max="48" name="boerse_beamer_px_delta" value="<?= (int)$D['px_delta'] ?>"></label>
+            <label>Schrift Prozent (px) <input type="number" min="10" max="48" name="boerse_beamer_px_prozent" value="<?= (int)$D['px_prozent'] ?>"></label>
         </div>
+        <span id="beamer-status" class="muted" style="margin-left:10px"></span>
         <button class="btn" type="submit">Speichern</button>
     </form>
+    <p class="muted">Änderungen an diesem Formular wirken nach ca. 1 Sekunde automatisch (live) — auch während der Beamer läuft (er übernimmt alle 10 s).</p>
+    <script>
+    (function () {
+        var form = document.getElementById('beamer-form');
+        var status = document.getElementById('beamer-status');
+        if (!form || !status) return;
+        var timer = null;
+        function speichern() {
+            var fd = new FormData(form);
+            fd.set('action', 'save_beamer');
+            fd.set('ajax', '1');
+            status.textContent = '⏳ speichere …';
+            fetch(location.pathname, { method: 'POST', body: fd })
+                .then(function (r) { return r.json(); })
+                .then(function (j) { status.textContent = (j && j.ok) ? '✅ live gespeichert' : '❌ Fehler beim Speichern'; })
+                .catch(function () { status.textContent = '❌ Fehler beim Speichern'; });
+        }
+        form.addEventListener('input', function () {
+            clearTimeout(timer);
+            status.textContent = '…';
+            timer = setTimeout(speichern, 600);
+        });
+        form.addEventListener('change', function () {
+            clearTimeout(timer);
+            timer = setTimeout(speichern, 200);
+        });
+    })();
+    </script>
 </div>
 
 <div class="card">
