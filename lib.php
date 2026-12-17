@@ -402,6 +402,7 @@ function boerse_settings(): array
         'crash_faktor' => max(0.2, min(0.99, (float)boerse_setting('boerse_crash_faktor', 0.65))),
         'crash_chance' => max(1, min(100, (int)boerse_setting('boerse_crash_chance', 12))),
         'max_faktor' => max(1.2, (float)boerse_setting('boerse_max_faktor', 2.5)),
+        'erholung_ab' => max(0, min(90, (float)boerse_setting('boerse_erholung_ab', 15))) / 100,
     ];
 }
 
@@ -439,6 +440,8 @@ function boerse_tick(): void
     }
 
     $updateDrink = db()->prepare('UPDATE boerse_drinks SET kurs = ?, anim_kurs = ? WHERE id = ?');
+    $startCrash = db()->prepare('UPDATE boerse_drinks SET crash_start = ?, crash_start_kurs = ?, crash_ziel = ? WHERE id = ?');
+    $clearCrash = db()->prepare('UPDATE boerse_drinks SET crash_start = NULL, crash_start_kurs = NULL, crash_ziel = NULL WHERE id = ?');
 
     for ($i = 0; $i < $ticks; $i++) {
         $n = max(1, count($drinks));
@@ -449,6 +452,27 @@ function boerse_tick(): void
             $kurs = (float)$d['kurs'];
             $minP = max(0.1, (float)$d['min_preis']);
 
+            if ($d['crash_start'] !== null) {
+                $n = (int)floor(($jetzt - (int)$d['crash_start']) / 5);
+                $startK = (float)$d['crash_start_kurs'];
+                $zielK = (float)$d['crash_ziel'];
+                if ($n >= 10) {
+                    $kurs = $zielK;
+                    $clearCrash->execute([(int)$d['id']]);
+                    $d['crash_start'] = null;
+                } else {
+                    $kurs = round($startK - ($n * 0.1) * ($startK - $zielK), 2);
+                }
+                $anim = $kurs;
+                if (abs($kurs - (float)$d['kurs']) >= 0.005 || abs($anim - (float)$d['anim_kurs']) >= 0.005) {
+                    $updateDrink->execute([$kurs, $anim, (int)$d['id']]);
+                    boerse_kurszeile((int)$d['id'], $kurs, $anim, null);
+                }
+                $d['kurs'] = $kurs;
+                $d['anim_kurs'] = $anim;
+                continue;
+            }
+
             $trend = $S['boost'] * log(1 + ($kaeufe / max($avg, 0.6)));
             $ratio = $kurs / $basis;
             $reversion = -$S['abkling'] * log(max(0.01, $ratio));
@@ -458,11 +482,18 @@ function boerse_tick(): void
 
             $ereignis = null;
             if ($ratio > $S['crash_schwelle'] && mt_rand(1, 100) <= $S['crash_chance']) {
-                $kurs *= $S['crash_faktor'];
-                $ereignis = 'CRASH';
+                $ziel = round(max($minP, $kurs * $S['crash_faktor']), 2);
+                if ($ziel < $kurs) {
+                    $startCrash->execute([$jetzt, $kurs, $ziel, (int)$d['id']]);
+                    boerse_kurszeile((int)$d['id'], $kurs, $kurs, 'CRASH');
+                    $d['crash_start'] = $jetzt;
+                    $d['crash_start_kurs'] = $kurs;
+                    $d['crash_ziel'] = $ziel;
+                    continue;
+                }
             }
             $raster = boerse_raster($d);
-            if ($ereignis === null && $kurs < $basis * 0.85) {
+            if ($ereignis === null && $kurs < $basis * (1 - $S['erholung_ab'])) {
                 $kurs += ($basis - $kurs) * (1 - exp(-$S['intervall'] / 40));
                 $kurs = min($basis, $kurs);
                 if ($kurs >= $basis * 0.95 && (float)$d['kurs'] < $basis * 0.95) {
@@ -520,14 +551,23 @@ function boerse_kaufen(int $userId, int $drinkId): array
 
 function boerse_ereignis(int $drinkId, string $art): bool
 {
-    $faktoren = ['crash' => 0.65, 'happyhour' => 0.8, 'boom' => 1.25];
-    if (!isset($faktoren[$art])) return false;
+    $faktoren = ['happyhour' => 0.8, 'boom' => 1.25];
     $st = db()->prepare('SELECT * FROM boerse_drinks WHERE id = ?');
     $st->execute([$drinkId]);
     $d = $st->fetch();
     if (!$d) return false;
     $S = boerse_settings();
-    $kurs = (float)$d['kurs'] * $faktoren[$art];
+    $kurs = (float)$d['kurs'];
+    if ($art === 'crash') {
+        $ziel = round(max((float)$d['min_preis'], $kurs * $S['crash_faktor']), 2);
+        if ($ziel >= $kurs) return false;
+        db()->prepare('UPDATE boerse_drinks SET crash_start = ?, crash_start_kurs = ?, crash_ziel = ? WHERE id = ?')
+            ->execute([time(), $kurs, $ziel, $drinkId]);
+        boerse_kurszeile($drinkId, $kurs, $kurs, 'CRASH');
+        return true;
+    }
+    if (!isset($faktoren[$art])) return false;
+    $kurs = $kurs * $faktoren[$art];
     $kurs = boerse_rund(max((float)$d['min_preis'], min((float)$d['basispreis'] * $S['max_faktor'], $kurs)), boerse_raster($d));
     $kurs = max((float)$d['min_preis'], $kurs);
     db()->prepare('UPDATE boerse_drinks SET kurs = ?, anim_kurs = ? WHERE id = ?')->execute([$kurs, $kurs, $drinkId]);

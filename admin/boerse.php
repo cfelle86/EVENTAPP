@@ -43,6 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         set_setting('boerse_crash_faktor', (string)max(0.2, min(0.99, (float)($_POST['crash_faktor'] ?? 0.65))));
         set_setting('boerse_crash_chance', (string)max(1, min(100, (int)($_POST['crash_chance'] ?? 12))));
         set_setting('boerse_max_faktor', (string)max(1.2, min(10, (float)($_POST['max_faktor'] ?? 2.5))));
+        set_setting('boerse_erholung_ab', (string)max(0, min(90, (int)($_POST['erholung_ab'] ?? 15))));
         set_flash('Börsen-Einstellungen gespeichert.');
     } elseif ($action === 'save_beamer') {
         $zt = trim((string)($_POST['titel'] ?? ''));
@@ -85,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             set_flash('Unbekanntes Ereignis.', 'error');
         }
     } elseif ($action === 'reset') {
-        db()->query('UPDATE boerse_drinks SET kurs = basispreis, anim_kurs = basispreis');
+        db()->query('UPDATE boerse_drinks SET kurs = basispreis, anim_kurs = basispreis, crash_start = NULL, crash_start_kurs = NULL, crash_ziel = NULL');
         db()->query('DELETE FROM boerse_kurse');
         set_setting('boerse_letzter_tick', date('Y-m-d H:i:s'));
         set_flash('Kurse zurückgesetzt.');
@@ -172,6 +173,7 @@ include __DIR__ . '/../header.php';
             <label>Crash-Chance % pro Intervall <input type="number" min="1" max="100" name="crash_chance" value="<?= (int)$S['crash_chance'] ?>"></label>
             <label>Crash-Faktor (0.65 = −35 %) <input type="number" step="0.05" min="0.2" max="0.99" name="crash_faktor" value="<?= h((string)$S['crash_faktor']) ?>"></label>
             <label>Maximal-Faktor über Basis <input type="number" step="0.1" min="1.2" max="10" name="max_faktor" value="<?= h((string)$S['max_faktor']) ?>"></label>
+            <label>Erholung ab (% unter Basis) <input type="number" step="1" min="0" max="90" name="erholung_ab" value="<?= (int)boerse_setting('boerse_erholung_ab', 15) ?>"></label>
         </div>
         <button class="btn" type="submit">Speichern</button>
     </form>

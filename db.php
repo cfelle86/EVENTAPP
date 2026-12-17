@@ -57,6 +57,9 @@ function ensure_columns(PDO $pdo): void
         ['boerse_drinks', 'raster', DB_DRIVER === 'mysql' ? 'DOUBLE NOT NULL DEFAULT 0.5' : 'REAL NOT NULL DEFAULT 0.5'],
         ['boerse_drinks', 'anim_kurs', DB_DRIVER === 'mysql' ? 'DOUBLE DEFAULT NULL' : 'REAL DEFAULT NULL'],
         ['boerse_kurse', 'anim', DB_DRIVER === 'mysql' ? 'DOUBLE DEFAULT NULL' : 'REAL DEFAULT NULL'],
+        ['boerse_drinks', 'crash_start', DB_DRIVER === 'mysql' ? 'INT DEFAULT NULL' : 'INTEGER DEFAULT NULL'],
+        ['boerse_drinks', 'crash_start_kurs', DB_DRIVER === 'mysql' ? 'DOUBLE DEFAULT NULL' : 'REAL DEFAULT NULL'],
+        ['boerse_drinks', 'crash_ziel', DB_DRIVER === 'mysql' ? 'DOUBLE DEFAULT NULL' : 'REAL DEFAULT NULL'],
     ];
     foreach ($spalten as [$tabelle, $spalte, $ddl]) {
         if (DB_DRIVER === 'mysql') {
@@ -319,6 +322,9 @@ function sqlite_schema(): array
             min_preis REAL NOT NULL DEFAULT 0.99,
             raster REAL NOT NULL DEFAULT 0.5,
             anim_kurs REAL DEFAULT NULL,
+            crash_start INTEGER DEFAULT NULL,
+            crash_start_kurs REAL DEFAULT NULL,
+            crash_ziel REAL DEFAULT NULL,
             aktiv INTEGER NOT NULL DEFAULT 1
         )",
         "CREATE TABLE IF NOT EXISTS boerse_kurse (
@@ -762,6 +768,9 @@ function mysql_schema(): array
             min_preis DECIMAL(10,2) NOT NULL DEFAULT 0.99,
             raster DOUBLE NOT NULL DEFAULT 0.5,
             anim_kurs DOUBLE DEFAULT NULL,
+            crash_start INT DEFAULT NULL,
+            crash_start_kurs DOUBLE DEFAULT NULL,
+            crash_ziel DOUBLE DEFAULT NULL,
             aktiv TINYINT NOT NULL DEFAULT 1
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "CREATE TABLE IF NOT EXISTS boerse_kurse (
