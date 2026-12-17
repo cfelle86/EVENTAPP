@@ -104,6 +104,17 @@ foreach ($drinks as $d) {
         }
     }
 
+    $crashAktiv = false;
+    for ($i = count($punkte) - 1; $i >= 0; $i--) {
+        $e = $punkte[$i]['e'];
+        if ($e === null) continue;
+        if ($e === 'ERHOLUNG') break;
+        if ($e === 'CRASH') {
+            $crashAktiv = ($jetzt - $punkte[$i]['t']) <= 120;
+            break;
+        }
+    }
+
     $liste[] = [
         'id' => (int)$d['id'],
         'name' => $d['name'],
@@ -113,6 +124,7 @@ foreach ($drinks as $d) {
         'min' => (float)$d['min_preis'],
         'diff' => round($anker - $prevAnker, 2),
         'ereignis' => $lastEv,
+        'crash_aktiv' => $crashAktiv,
         'ueberhitzt' => $anker > (float)$d['basispreis'] * (float)$S['crash_schwelle'],
         'start_kurs' => round((float)$startKurs, 2),
         'kerzen' => $kerzen,

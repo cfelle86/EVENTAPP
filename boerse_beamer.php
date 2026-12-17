@@ -427,7 +427,7 @@
             var aktiv = !!ids[d.id];
             tile.classList.toggle('versteckt', !aktiv);
             if (!aktiv) return;
-            tile.classList.toggle('crash', d.ereignis === 'CRASH');
+            tile.classList.toggle('crash', !!d.crash_aktiv);
             tile.classList.toggle('warn', !!d.ueberhitzt);
             tile.style.setProperty('--str', Math.round((D ? D.abstrahl_px : 60) * fFaktor(tile.clientHeight)) + 'px');
             tile._titel.textContent = d.name;
